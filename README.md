@@ -191,6 +191,11 @@ FTMS Treadmill can write finished workouts to Health Connect so other fitness ap
 
 To export one workout, open it in History and tap **Send to Health Connect**. The first time you do this, Health Connect asks you to allow access. To export every workout automatically, turn on **Send workouts automatically** in Settings.
 
+## Exporting and backing up
+
+- **Export a workout from History**: open it and tap the **share** icon. Choose **TCX** (Strava, Garmin Connect and most apps), **FIT** (Garmin and Zwift) or **CSV** (spreadsheets; columns use your units), or **Share summary image** to send a picture of the workout.
+- **Back up everything**: **Settings** → **Backup** → **Back up** saves your workouts and history to one file. **Restore** adds back anything that's missing; restoring the same file twice doesn't create duplicates.
+
 ## Importing and exporting workouts
 
 Workouts are stored as plain JSON files, so you can back them up, share them, or write your own.

@@ -1,5 +1,9 @@
 package com.example.ftmstreadmill.ui.history
 
+import com.example.ftmstreadmill.data.export.TcxWriter
+import com.example.ftmstreadmill.data.export.FitWriter
+import com.example.ftmstreadmill.data.export.ExportFormat
+import com.example.ftmstreadmill.data.export.CsvWriter
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.ftmstreadmill.data.HistoryRepository
@@ -123,6 +127,25 @@ class SessionDetailViewModel @AssistedInject constructor(
             id?.let { workouts.markUsed(it) }
         }
         return true
+    }
+
+    /** Writes the session as [format] to a file the user picked. Returns false if it couldn't be written. */
+    suspend fun writeExport(context: android.content.Context, uri: android.net.Uri, format: ExportFormat): Boolean {
+        val session = uiState.value.session ?: return false
+        val bytes = when (format) {
+            ExportFormat.TCX -> TcxWriter.write(session).toByteArray()
+            ExportFormat.FIT -> FitWriter.write(session)
+            ExportFormat.CSV -> CsvWriter.write(session, uiState.value.imperial).toByteArray()
+        }
+        return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            try {
+                context.contentResolver.openOutputStream(uri)?.use { it.write(bytes) } != null
+            } catch (e: java.io.IOException) {
+                false
+            } catch (e: SecurityException) {
+                false
+            }
+        }
     }
 
     /** Deletes the session and offers Undo on the screen underneath. */

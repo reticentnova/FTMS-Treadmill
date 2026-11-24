@@ -139,4 +139,24 @@
     <string name="fewer_workouts">Fewer workouts</string>
     <string name="more_workouts">More workouts</string>
     <string name="trends_description">%1$s by %2$s, current period last</string>
+
+    <!-- Export, share, backup -->
+    <string name="export_or_share">Export or share</string>
+    <string name="export_tcx">Export as TCX</string>
+    <string name="export_tcx_desc">For Strava, Garmin Connect and most apps</string>
+    <string name="export_fit">Export as FIT</string>
+    <string name="export_fit_desc">For Garmin and Zwift</string>
+    <string name="export_csv">Export as CSV</string>
+    <string name="export_csv_desc_imperial">Samples in mph and miles, for spreadsheets</string>
+    <string name="export_csv_desc_metric">Samples in km/h and kilometers, for spreadsheets</string>
+    <string name="share_image">Share summary image</string>
+    <string name="share_image_desc">A picture of this workout for messages and social apps</string>
+    <string name="settings_backup">Backup</string>
+    <string name="backup_desc">History and workouts in one file you can keep or move to a new phone</string>
+    <string name="back_up">Back up</string>
+    <string name="restore">Restore</string>
+    <string name="backup_saved">Backup saved</string>
+    <string name="backup_failed">The backup couldn\'t be saved.</string>
+    <string name="restored">Restored %1$d workouts and %2$d history entries</string>
+    <string name="restore_failed">The backup couldn\'t be read.</string>
 </resources>

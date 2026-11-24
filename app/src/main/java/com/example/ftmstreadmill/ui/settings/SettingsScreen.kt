@@ -93,6 +93,8 @@ class SettingsViewModel @Inject constructor(
     private val repository: SettingsRepository,
     private val exporter: HealthConnectExporter,
     private val controller: TreadmillController,
+    private val backup: com.example.ftmstreadmill.data.BackupManager,
+    @dagger.hilt.android.qualifiers.ApplicationContext private val context: android.content.Context,
 ) : ViewModel() {
     val settings: StateFlow<Settings> = repository.settings.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), Settings())
     val connection: StateFlow<ConnectionState> = controller.connectionState
@@ -116,6 +118,32 @@ class SettingsViewModel @Inject constructor(
     fun setSpeedShortcuts(imperial: Boolean, values: List<Double>) = launch { repository.setSpeedShortcuts(imperial, values) }
     fun setInclineShortcuts(values: List<Double>) = launch { repository.setInclineShortcuts(values) }
     fun setWeeklyGoal(value: Int) = launch { repository.setWeeklyGoal(value) }
+
+    /** Writes everything to [uri]. */
+    suspend fun backUp(uri: android.net.Uri): Boolean = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        try {
+            val text = backup.export()
+            context.contentResolver.openOutputStream(uri)?.use { it.write(text.toByteArray()) } != null
+        } catch (e: java.io.IOException) {
+            false
+        } catch (e: SecurityException) {
+            false
+        }
+    }
+
+    /** Adds what's missing from the backup at [uri]; null if the file couldn't be read. */
+    suspend fun restore(uri: android.net.Uri): com.example.ftmstreadmill.data.RestoreResult? = try {
+        val text = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+        }
+        text?.let { backup.restore(it) }
+    } catch (e: com.example.ftmstreadmill.workout.io.WorkoutFormatException) {
+        null
+    } catch (e: java.io.IOException) {
+        null
+    } catch (e: SecurityException) {
+        null
+    }
 
     /** Disconnects and forgets the saved treadmill; [restore] puts it back for Undo. */
     fun forget() {
@@ -164,6 +192,23 @@ fun SettingsScreen(onBack: () -> Unit, viewModel: SettingsViewModel = hiltViewMo
     val permissionLauncher = rememberLauncherForActivityResult(PermissionController.createRequestPermissionResultContract()) { granted ->
         hcGranted = granted.containsAll(HealthConnectExporter.PERMISSIONS)
         if (hcGranted) viewModel.setAutoExport(true)
+    }
+    val backupSaved = stringResource(R.string.backup_saved)
+    val backupFailed = stringResource(R.string.backup_failed)
+    val restoreFailed = stringResource(R.string.restore_failed)
+    val res = androidx.compose.ui.platform.LocalResources.current
+    val backupLauncher = rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/json"),
+    ) { uri ->
+        if (uri != null) scope.launch { snackbar.showSnackbar(if (viewModel.backUp(uri)) backupSaved else backupFailed) }
+    }
+    val restoreLauncher = rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val result = viewModel.restore(uri)
+                snackbar.showSnackbar(result?.let { res.getString(R.string.restored, it.workouts, it.sessions) } ?: restoreFailed)
+            }
+        }
     }
     val forgotText = stringResource(R.string.settings_forgot, settings.lastDevice?.name ?: stringResource(R.string.unknown_device))
     val undo = stringResource(R.string.undo)
@@ -362,6 +407,28 @@ fun SettingsScreen(onBack: () -> Unit, viewModel: SettingsViewModel = hiltViewMo
                         ) { on ->
                             if (on && !hcGranted) permissionLauncher.launch(HealthConnectExporter.PERMISSIONS) else viewModel.setAutoExport(on)
                         }
+                    }
+                }
+
+                Section(stringResource(R.string.settings_backup)) {
+                    Text(
+                        stringResource(R.string.backup_desc),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp),
+                    )
+                    Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        androidx.compose.material3.OutlinedButton(
+                            onClick = {
+                                val date = java.time.LocalDate.now().toString()
+                                backupLauncher.launch("FTMS Treadmill backup $date.json")
+                            },
+                            modifier = Modifier.weight(1f),
+                        ) { Text(stringResource(R.string.back_up)) }
+                        androidx.compose.material3.OutlinedButton(
+                            onClick = { restoreLauncher.launch(arrayOf("application/json", "text/*", "application/octet-stream")) },
+                            modifier = Modifier.weight(1f),
+                        ) { Text(stringResource(R.string.restore)) }
                     }
                 }
             }

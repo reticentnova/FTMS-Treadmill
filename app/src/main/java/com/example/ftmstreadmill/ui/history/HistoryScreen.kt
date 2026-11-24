@@ -52,6 +52,10 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.ftmstreadmill.R
+import androidx.compose.foundation.clickable
+import kotlinx.coroutines.launch
+import androidx.compose.material.icons.outlined.Share
+import com.example.ftmstreadmill.data.export.ExportFormat
 import com.example.ftmstreadmill.ui.theme.Numerals
 import com.example.ftmstreadmill.ui.common.ProgressRing
 import androidx.compose.foundation.layout.width
@@ -349,6 +353,22 @@ fun SessionDetailScreen(sessionId: Long, onBack: () -> Unit, onStarted: () -> Un
     )
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val deletedText = stringResource(R.string.session_deleted)
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val snackbar = androidx.compose.runtime.remember { androidx.compose.material3.SnackbarHostState() }
+    var showShare by rememberSaveable { mutableStateOf(false) }
+    var pendingFormat by rememberSaveable { mutableStateOf<ExportFormat?>(null) }
+    val savedText = stringResource(R.string.export_done)
+    val failedText = stringResource(R.string.export_failed)
+    val createDocument = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.CreateDocument("*/*"),
+    ) { uri ->
+        val format = pendingFormat
+        pendingFormat = null
+        if (uri != null && format != null) {
+            scope.launch { snackbar.showSnackbar(if (viewModel.writeExport(context, uri, format)) savedText else failedText) }
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -358,12 +378,16 @@ fun SessionDetailScreen(sessionId: Long, onBack: () -> Unit, onStarted: () -> Un
                     IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) }
                 },
                 actions = {
+                    IconButton(onClick = { showShare = true }, enabled = state.session != null) {
+                        Icon(Icons.Outlined.Share, stringResource(R.string.export_or_share))
+                    }
                     IconButton(onClick = { viewModel.delete(deletedText, onBack) }, enabled = state.session != null) {
                         Icon(Icons.Default.Delete, stringResource(R.string.delete))
                     }
                 },
             )
         },
+        snackbarHost = { androidx.compose.material3.SnackbarHost(snackbar) },
     ) { padding ->
         val session = state.session
         if (session == null) {
@@ -405,4 +429,53 @@ fun SessionDetailScreen(sessionId: Long, onBack: () -> Unit, onStarted: () -> Un
         }
     }
 
+    val shareSession = state.session
+    if (showShare && shareSession != null) {
+        ExportSheet(
+            imperial = state.imperial,
+            onExport = { format ->
+                showShare = false
+                pendingFormat = format
+                createDocument.launch(com.example.ftmstreadmill.data.export.exportFileName(shareSession, format))
+            },
+            onShareImage = {
+                showShare = false
+                SummaryImage.share(context, shareSession, state.imperial)
+            },
+            onDismiss = { showShare = false },
+        )
+    }
+
 }
+
+/** Export as TCX, FIT or CSV, or share a summary image. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ExportSheet(imperial: Boolean, onExport: (ExportFormat) -> Unit, onShareImage: () -> Unit, onDismiss: () -> Unit) {
+    androidx.compose.material3.ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 32.dp)) {
+            Text(stringResource(R.string.export_or_share), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(bottom = 8.dp))
+            val rows = listOf(
+                Triple(stringResource(R.string.export_tcx), stringResource(R.string.export_tcx_desc)) { onExport(ExportFormat.TCX) },
+                Triple(stringResource(R.string.export_fit), stringResource(R.string.export_fit_desc)) { onExport(ExportFormat.FIT) },
+                Triple(
+                    stringResource(R.string.export_csv),
+                    stringResource(if (imperial) R.string.export_csv_desc_imperial else R.string.export_csv_desc_metric),
+                ) { onExport(ExportFormat.CSV) },
+                Triple(stringResource(R.string.share_image), stringResource(R.string.share_image_desc), onShareImage),
+            )
+            rows.forEach { (title, desc, action) ->
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .clickable(onClick = action)
+                        .padding(vertical = 12.dp),
+                ) {
+                    Text(title, style = MaterialTheme.typography.titleMedium)
+                    Text(desc, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+    }
+}
+
