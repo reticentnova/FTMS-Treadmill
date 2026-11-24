@@ -29,6 +29,9 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
+import androidx.compose.material3.adaptive.navigation3.ListDetailSceneStrategy
+import androidx.compose.material3.adaptive.navigation3.rememberListDetailSceneStrategy
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.material3.adaptive.navigationsuite.rememberNavigationSuiteScaffoldState
 import androidx.compose.runtime.Composable
@@ -74,6 +77,7 @@ private val tabs = listOf(
  * Top-level layout: an adaptive navigation bar (rail on wide screens) for the three tabs, hidden on
  * full-screen destinations, plus a "now running" bar while a workout is active.
  */
+@OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Composable
 fun AppShell(appViewModel: AppViewModel) {
     val backStack = rememberNavBackStack(Route.Control)
@@ -103,6 +107,8 @@ fun AppShell(appViewModel: AppViewModel) {
         }
     }
 
+    val listDetail = rememberListDetailSceneStrategy<androidx.navigation3.runtime.NavKey>()
+
     NavigationSuiteScaffold(
         navigationSuiteItems = {
             tabs.forEach { tab ->
@@ -128,13 +134,15 @@ fun AppShell(appViewModel: AppViewModel) {
                     NavDisplay(
                         backStack = backStack,
                         onBack = navigator::back,
+                        // Wide windows show Workouts + detail and History + session side by side.
+                        sceneStrategies = listOf(listDetail),
                         entryDecorators = listOf(
                             rememberSaveableStateHolderNavEntryDecorator(),
                             rememberViewModelStoreNavEntryDecorator(),
                         ),
                         entryProvider = entryProvider {
                             entry<Route.Control> { ControlScreen(onOpenSettings = { navigator.push(Route.Settings) }, onBrowseWorkouts = { navigator.selectTab(Route.Workouts) }, onOpenRun = navigator::openRun) }
-                            entry<Route.Workouts> {
+                            entry<Route.Workouts>(metadata = ListDetailSceneStrategy.listPane()) {
                                 WorkoutsScreen(
                                     onOpenSaved = { navigator.push(Route.WorkoutDetail(savedId = it)) },
                                     onOpenPreset = { navigator.push(Route.WorkoutDetail(presetId = it)) },
@@ -143,7 +151,7 @@ fun AppShell(appViewModel: AppViewModel) {
                                     onOpenSettings = { navigator.push(Route.Settings) },
                                 )
                             }
-                            entry<Route.WorkoutDetail> { key ->
+                            entry<Route.WorkoutDetail>(metadata = ListDetailSceneStrategy.detailPane()) { key ->
                                 WorkoutDetailScreen(
                                     route = key,
                                     onBack = navigator::back,
@@ -168,14 +176,14 @@ fun AppShell(appViewModel: AppViewModel) {
                                     onDone = navigator::back,
                                 )
                             }
-                            entry<Route.History> {
+                            entry<Route.History>(metadata = ListDetailSceneStrategy.listPane()) {
                                 HistoryScreen(
                                     onOpen = { navigator.push(Route.SessionDetail(it)) },
                                     onBrowseWorkouts = { navigator.selectTab(Route.Workouts) },
                                     onOpenSettings = { navigator.push(Route.Settings) },
                                 )
                             }
-                            entry<Route.SessionDetail> { key ->
+                            entry<Route.SessionDetail>(metadata = ListDetailSceneStrategy.detailPane()) { key ->
                                 SessionDetailScreen(
                                     sessionId = key.sessionId,
                                     onBack = navigator::back,

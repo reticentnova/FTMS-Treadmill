@@ -1,5 +1,6 @@
 package com.example.ftmstreadmill.ui.common
 
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.foundation.Canvas
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -140,3 +141,62 @@ private const val FADED = 0.32f
 /** Scales start here so an easy walk doesn't fill the whole strip. */
 internal const val MIN_SCALE_KMH = 8.0
 internal const val MIN_SCALE_INCLINE = 12.0
+
+/**
+ * The run screen's belt: the profile scrolls left under a fixed playhead at 30% of the width, like the belt moving
+ * under your feet. What's behind the playhead is solid, what's ahead is faded, and faint tread lines move at a pace
+ * that follows [beltKmh]. The tread stops when [paused] or when the system's animations are off.
+ */
+@androidx.compose.runtime.Composable
+fun ScrollingBelt(
+    plan: WorkoutPlan,
+    positionSec: Float,
+    beltKmh: Double,
+    paused: Boolean,
+    modifier: Modifier = Modifier,
+    visibleSeconds: Float = 720f,
+    description: String? = null,
+) {
+    val colors = Ftms.colors
+    val marker = MaterialTheme.colorScheme.onSurface
+    val tread = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f)
+    val background = MaterialTheme.colorScheme.surfaceContainer
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val animationsOn = androidx.compose.runtime.remember {
+        android.provider.Settings.Global.getFloat(context.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f
+    }
+    val moving = animationsOn && !paused && beltKmh > 0.0
+    // One tread spacing per cycle; faster belt, shorter cycle.
+    val cycleMs = (2_600 / beltKmh.coerceAtLeast(0.5)).toInt().coerceIn(250, 4_000)
+    val treadOffset = if (moving) {
+        val transition = androidx.compose.animation.core.rememberInfiniteTransition(label = "tread")
+        transition.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+                androidx.compose.animation.core.tween(cycleMs, easing = androidx.compose.animation.core.LinearEasing),
+            ),
+            label = "treadOffset",
+        ).value
+    } else {
+        0f
+    }
+    val blocks = plan.segments.map { Block(it.durationSec.toFloat(), it.speedKmh, it.inclinePercent) }
+    val maxSpeed = maxOf(plan.maxSpeedKmh, MIN_SCALE_KMH)
+    val maxIncline = maxOf(plan.maxInclinePercent, MIN_SCALE_INCLINE)
+
+    Canvas(modifier.semantics { if (description != null) contentDescription = description }) {
+        drawRect(background)
+        val spacing = 26.dp.toPx()
+        var tx = -treadOffset * spacing
+        while (tx < size.width) {
+            drawRect(tread, Offset(tx + spacing - 4.dp.toPx(), 0f), Size(4.dp.toPx(), size.height))
+            tx += spacing
+        }
+        val scale = size.width / visibleSeconds
+        val playhead = size.width * 0.3f
+        val x0 = playhead - positionSec * scale
+        drawBelt(blocks, plan.totalSec.toFloat(), maxSpeed, maxIncline, colors, x0 = x0, scale = scale, doneX = playhead)
+        drawPlayhead(playhead, marker)
+    }
+}

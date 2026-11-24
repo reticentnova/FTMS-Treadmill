@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.ftmstreadmill.data.ConnectionState
 import com.example.ftmstreadmill.data.HistoryRepository
 import com.example.ftmstreadmill.data.SettingsRepository
+import com.example.ftmstreadmill.data.Shortcuts
 import com.example.ftmstreadmill.data.TreadmillController
 import com.example.ftmstreadmill.data.TreadmillState
 import com.example.ftmstreadmill.health.ExportResult
@@ -27,6 +28,8 @@ data class RunUiState(
     val connection: ConnectionState = ConnectionState.Idle,
     val imperial: Boolean = false,
     val healthConnectAutoExport: Boolean = false,
+    val shortcuts: Shortcuts = Shortcuts(),
+    val glanceable: Boolean = false,
 ) {
     val isConnected: Boolean get() = connection is ConnectionState.Ready
 }
@@ -35,7 +38,7 @@ data class RunUiState(
 class ActiveWorkoutViewModel @Inject constructor(
     private val engine: WorkoutEngine,
     controller: TreadmillController,
-    settings: SettingsRepository,
+    private val settings: SettingsRepository,
     private val history: HistoryRepository,
     private val exporter: HealthConnectExporter,
 ) : ViewModel() {
@@ -46,7 +49,10 @@ class ActiveWorkoutViewModel @Inject constructor(
         controller.connectionState,
         settings.settings,
     ) { run, treadmill, connection, settings ->
-        RunUiState(run, treadmill, connection, settings.useImperialUnits, settings.workout.healthConnectAutoExport)
+        RunUiState(
+            run, treadmill, connection, settings.useImperialUnits, settings.workout.healthConnectAutoExport,
+            settings.shortcuts, settings.runGlanceable,
+        )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), RunUiState(run = engine.state.value))
 
     val healthConnectAvailability: HealthConnectAvailability get() = exporter.availability
@@ -64,6 +70,15 @@ class ActiveWorkoutViewModel @Inject constructor(
     fun adjustSpeed(steps: Int) = engine.nudgeSpeed(steps, if (uiState.value.imperial) SpeedUnit.MPH else SpeedUnit.KMH)
 
     fun adjustIncline(steps: Int) = engine.nudgeIncline(steps)
+
+    /** Shortcut chips: [display] is in the user's units. */
+    fun setSpeed(display: Double) = engine.setSpeed(if (uiState.value.imperial) display * SpeedUnit.KM_PER_MILE else display)
+
+    fun setIncline(percent: Double) = engine.setIncline(percent)
+
+    fun setGlanceable(value: Boolean) {
+        viewModelScope.launch { settings.setRunGlanceable(value) }
+    }
 
     fun done() = engine.dismiss()
 

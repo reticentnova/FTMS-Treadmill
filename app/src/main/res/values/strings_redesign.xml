@@ -72,4 +72,24 @@
     <string name="cue_open">as long as you like</string>
     <string name="cue_distance_mi">%1$s miles</string>
     <string name="cue_distance_km">%1$s kilometers</string>
+
+    <!-- Run screen -->
+    <string name="run_elapsed">Elapsed</string>
+    <string name="run_remaining">Remaining</string>
+    <string name="planned_value">Planned %1$s</string>
+    <string name="as_planned">As planned</string>
+    <string name="up_next_line">Up next: %1$s</string>
+    <string name="last_interval">Last interval</string>
+    <string name="left_in_interval">left in this interval</string>
+    <string name="elapsed_label">elapsed</string>
+    <string name="distance_left">%1$s left</string>
+    <string name="glanceable_view">Glanceable view</string>
+    <string name="standard_view">Standard view</string>
+    <string name="lock_controls">Lock controls</string>
+    <string name="hold_to_unlock">Hold to unlock controls</string>
+    <string name="controls_locked">Controls locked. Pause still works. Hold the lock to unlock.</string>
+    <string name="controls_unlocked">Controls unlocked</string>
+    <string name="stop_workout">Stop</string>
+    <string name="skip">Skip</string>
+    <string name="belt_profile_description">Workout profile, %1$d percent done</string>
 </resources>

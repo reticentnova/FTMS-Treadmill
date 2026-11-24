@@ -26,6 +26,8 @@ data class Settings(
     val shortcuts: Shortcuts = Shortcuts(),
     /** The user said "Not now" to the notification permission card. */
     val notificationPromptDismissed: Boolean = false,
+    /** The run screen opens in glanceable mode. */
+    val runGlanceable: Boolean = false,
 )
 
 /**
@@ -109,6 +111,7 @@ class SettingsRepository @Inject constructor(
                     inclines = Shortcuts.decode(prefs[SHORTCUTS_INCLINE], Shortcuts.DEFAULT_INCLINES),
                 ),
                 notificationPromptDismissed = prefs[NOTIFICATION_PROMPT_DISMISSED] ?: false,
+                runGlanceable = prefs[RUN_GLANCEABLE] ?: false,
             )
         }
 
@@ -179,6 +182,10 @@ class SettingsRepository @Inject constructor(
         dataStore.edit { it[SHORTCUTS_INCLINE] = Shortcuts.encode(values) }
     }
 
+    suspend fun setRunGlanceable(value: Boolean) {
+        dataStore.edit { it[RUN_GLANCEABLE] = value }
+    }
+
     suspend fun setNotificationPromptDismissed(value: Boolean) {
         dataStore.edit { it[NOTIFICATION_PROMPT_DISMISSED] = value }
     }
@@ -236,5 +243,6 @@ class SettingsRepository @Inject constructor(
         val SHORTCUTS_KMH = stringPreferencesKey("shortcuts_speed_kmh")
         val SHORTCUTS_INCLINE = stringPreferencesKey("shortcuts_incline")
         val NOTIFICATION_PROMPT_DISMISSED = booleanPreferencesKey("notification_prompt_dismissed")
+        val RUN_GLANCEABLE = booleanPreferencesKey("run_glanceable")
     }
 }

@@ -90,6 +90,14 @@ You can leave the workout screen while a workout runs. A bar at the bottom of th
 
 <br clear="right">
 
+### During a workout
+
+- The workout profile scrolls under a marker as you go, like the belt under your feet. The ring counts down the current interval; for a distance interval it shows the distance left, and for a **When I skip** interval the time so far.
+- The **Speed** and **Incline** tiles change targets for the current interval only, with the same shortcuts as the Treadmill tab. A changed value shows what was planned.
+- Tap the **eye** icon for the glanceable view: time left, speed and incline in very large numbers and a full-width **Pause**. The app remembers which view you used last.
+- Tap the **lock** to stop accidental taps. Everything except **Pause** is disabled; hold the lock for a second to unlock.
+- Turn the phone sideways for a landscape layout. On tablets and unfolded phones, Workouts and History show the list and the details side by side.
+
 ### Creating and editing workouts
 
 <img src="docs/screenshots/editor.png" width="240" align="right" alt="Workout editor">
