@@ -20,6 +20,7 @@ data class SavedWorkout(
     val workout: Workout,
     val updatedAt: Long,
     val lastUsedAt: Long?,
+    val favorite: Boolean = false,
 )
 
 /** A built-in workout bundled in `assets/presets`. [id] is the file name. */
@@ -58,6 +59,8 @@ class WorkoutRepository @Inject constructor(
     suspend fun delete(id: Long) = dao.delete(id)
 
     suspend fun markUsed(id: Long) = dao.markUsed(id, System.currentTimeMillis())
+
+    suspend fun setFavorite(id: Long, favorite: Boolean) = dao.setFavorite(id, favorite)
 
     /** Saves a copy named so it doesn't clash with an existing workout. */
     suspend fun saveCopy(workout: Workout): Long = save(null, workout.copy(name = uniqueName(workout.name)))
@@ -106,7 +109,7 @@ class WorkoutRepository @Inject constructor(
     }
 
     private fun WorkoutEntity.toSaved(): SavedWorkout? = try {
-        SavedWorkout(id, WorkoutJson.decodeSingle(json), updatedAt, lastUsedAt)
+        SavedWorkout(id, WorkoutJson.decodeSingle(json), updatedAt, lastUsedAt, favorite)
     } catch (e: WorkoutFormatException) {
         Log.e(TAG, "Stored workout $id is unreadable", e)
         null

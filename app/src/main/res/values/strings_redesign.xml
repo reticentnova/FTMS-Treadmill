@@ -92,4 +92,17 @@
     <string name="stop_workout">Stop</string>
     <string name="skip">Skip</string>
     <string name="belt_profile_description">Workout profile, %1$d percent done</string>
+
+    <!-- Library -->
+    <string name="open_ended">Open-ended</string>
+    <string name="search_workouts">Search workouts</string>
+    <string name="clear_search">Clear search</string>
+    <string name="no_matches">No workouts match “%1$s”.</string>
+    <string name="recently_used">Recently used</string>
+    <string name="all_workouts">All workouts</string>
+    <string name="sort_recent">Recent</string>
+    <string name="sort_name">Name</string>
+    <string name="sort_duration">Duration</string>
+    <string name="sort_by">Sort by %1$s</string>
+    <string name="favorite_workout">Favorite %1$s</string>
 </resources>

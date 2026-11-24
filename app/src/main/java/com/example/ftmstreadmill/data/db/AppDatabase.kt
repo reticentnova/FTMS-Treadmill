@@ -1,5 +1,7 @@
 package com.example.ftmstreadmill.data.db
 
+import androidx.room.AutoMigration
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Entity
@@ -19,6 +21,8 @@ data class WorkoutEntity(
     val createdAt: Long,
     val updatedAt: Long,
     val lastUsedAt: Long? = null,
+    /** Starred in the library; starred workouts sort first. Added in database version 2. */
+    @ColumnInfo(defaultValue = "0") val favorite: Boolean = false,
 )
 
 /** A finished (or ended early) workout run. JSON columns hold the plan and per-segment results. */
@@ -66,6 +70,9 @@ interface WorkoutDao {
     @Update
     suspend fun update(entity: WorkoutEntity)
 
+    @Query("UPDATE workouts SET favorite = :favorite WHERE id = :id")
+    suspend fun setFavorite(id: Long, favorite: Boolean)
+
     @Query("UPDATE workouts SET lastUsedAt = :time WHERE id = :id")
     suspend fun markUsed(id: Long, time: Long)
 
@@ -94,7 +101,11 @@ interface SessionDao {
     suspend fun delete(id: Long)
 }
 
-@Database(entities = [WorkoutEntity::class, SessionEntity::class], version = 1)
+@Database(
+    entities = [WorkoutEntity::class, SessionEntity::class],
+    version = 2,
+    autoMigrations = [AutoMigration(from = 1, to = 2)],
+)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun workoutDao(): WorkoutDao
     abstract fun sessionDao(): SessionDao
