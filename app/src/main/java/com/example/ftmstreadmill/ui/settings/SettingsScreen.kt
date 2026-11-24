@@ -70,6 +70,7 @@ import com.example.ftmstreadmill.data.TreadmillState
 import com.example.ftmstreadmill.health.HealthConnectAvailability
 import com.example.ftmstreadmill.health.HealthConnectExporter
 import com.example.ftmstreadmill.ui.common.DurationEditDialog
+import com.example.ftmstreadmill.ui.common.Measure
 import com.example.ftmstreadmill.ui.common.NumberEditDialog
 import com.example.ftmstreadmill.ui.common.Units
 import com.example.ftmstreadmill.ui.common.ValueStepper
@@ -112,6 +113,8 @@ class SettingsViewModel @Inject constructor(
     fun setDarkMode(value: DarkMode) = launch { repository.setDarkMode(value) }
     fun setThemePreset(id: String) = launch { repository.setThemePreset(id) }
     fun setCustomTheme(value: ThemeColors) = launch { repository.setCustomThemeColors(value) }
+    fun setSpeedShortcuts(imperial: Boolean, values: List<Double>) = launch { repository.setSpeedShortcuts(imperial, values) }
+    fun setInclineShortcuts(values: List<Double>) = launch { repository.setInclineShortcuts(values) }
 
     /** Disconnects and forgets the saved treadmill; [restore] puts it back for Undo. */
     fun forget() {
@@ -147,6 +150,7 @@ fun SettingsScreen(onBack: () -> Unit, viewModel: SettingsViewModel = hiltViewMo
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     var editing by remember { mutableStateOf<Pair<Boolean, DefaultField>?>(null) }
+    var editingShortcuts by remember { mutableStateOf<Measure?>(null) }
 
     // Re-check on resume: the user may have granted or revoked access in Health Connect itself.
     var hcGranted by remember { mutableStateOf(false) }
@@ -280,6 +284,22 @@ fun SettingsScreen(onBack: () -> Unit, viewModel: SettingsViewModel = hiltViewMo
                     AppearanceSettings(settings.theme, viewModel::setDarkMode, viewModel::setThemePreset, viewModel::setCustomTheme)
                 }
 
+                Section(stringResource(R.string.settings_shortcuts)) {
+                    ShortcutRow(
+                        stringResource(R.string.metric_speed), Ftms.colors.speed, settings.shortcuts.speeds(imperial),
+                    ) { editingShortcuts = Measure.SPEED }
+                    RowDivider()
+                    ShortcutRow(
+                        stringResource(R.string.metric_incline), Ftms.colors.incline, settings.shortcuts.inclines,
+                    ) { editingShortcuts = Measure.INCLINE }
+                }
+                Text(
+                    stringResource(R.string.shortcuts_speed_note, speedUnitLabel(imperial)),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 4.dp, top = 6.dp),
+                )
+
                 Section(stringResource(R.string.settings_cues)) {
                     SwitchRow(stringResource(R.string.cue_sound), stringResource(R.string.cue_sound_desc), workout.cueSound, viewModel::setCueSound)
                     RowDivider()
@@ -322,6 +342,21 @@ fun SettingsScreen(onBack: () -> Unit, viewModel: SettingsViewModel = hiltViewMo
                 }
             }
         }
+    }
+
+    editingShortcuts?.let { measure ->
+        val speed = measure == Measure.SPEED
+        ShortcutsDialog(
+            title = stringResource(if (speed) R.string.edit_speed_shortcuts else R.string.edit_incline_shortcuts),
+            unit = if (speed) speedUnitLabel(imperial) else stringResource(R.string.unit_percent),
+            initial = if (speed) settings.shortcuts.speeds(imperial) else settings.shortcuts.inclines,
+            range = if (speed) 0.5..25.0 else 0.0..15.0,
+            onDismiss = { editingShortcuts = null },
+            onSave = {
+                if (speed) viewModel.setSpeedShortcuts(imperial, it) else viewModel.setInclineShortcuts(it)
+                editingShortcuts = null
+            },
+        )
     }
 
     editing?.let { (isWarmup, field) ->
@@ -445,4 +480,71 @@ internal fun SwitchRow(title: String, description: String?, checked: Boolean, on
         }
         Switch(checked = checked, onCheckedChange = null)
     }
+}
+
+@Composable
+private fun ShortcutRow(label: String, color: androidx.compose.ui.graphics.Color, values: List<Double>, onEdit: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onEdit)
+            .heightIn(min = 56.dp)
+            .padding(start = 16.dp, end = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, style = MaterialTheme.typography.titleSmall, color = color, modifier = Modifier.widthIn(min = 72.dp))
+        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            values.forEach {
+                Surface(
+                    shape = MaterialTheme.shapes.small,
+                    color = androidx.compose.ui.graphics.Color.Transparent,
+                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                ) {
+                    Text(WorkoutFormat.incline(it), style = Numerals.body, modifier = Modifier.padding(horizontal = 9.dp, vertical = 2.dp))
+                }
+            }
+        }
+        TextButton(onClick = onEdit) { Text(stringResource(R.string.edit)) }
+    }
+}
+
+/** Four number fields; saved sorted, and only when every field holds a number in [range]. */
+@Composable
+private fun ShortcutsDialog(
+    title: String,
+    unit: String,
+    initial: List<Double>,
+    range: ClosedFloatingPointRange<Double>,
+    onDismiss: () -> Unit,
+    onSave: (List<Double>) -> Unit,
+) {
+    var texts by remember { mutableStateOf(initial.map { WorkoutFormat.incline(it) }) }
+    val parsed = texts.map { it.replace(',', '.').toDoubleOrNull()?.takeIf { v -> v in range } }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                texts.forEachIndexed { i, text ->
+                    androidx.compose.material3.OutlinedTextField(
+                        value = text,
+                        onValueChange = { new -> texts = texts.toMutableList().also { it[i] = new.take(5) } },
+                        label = { Text(stringResource(R.string.shortcut_n, i + 1)) },
+                        suffix = { Text(unit) },
+                        isError = parsed[i] == null,
+                        singleLine = true,
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                            keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal,
+                        ),
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onSave(parsed.filterNotNull().sorted()) }, enabled = parsed.none { it == null }) {
+                Text(stringResource(R.string.save))
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
 }

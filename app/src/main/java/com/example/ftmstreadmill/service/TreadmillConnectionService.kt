@@ -126,6 +126,10 @@ class TreadmillConnectionService : LifecycleService() {
         val secondsLeft: Int,
         val progressPermille: Int,
         val paused: Boolean,
+        /** Planned segment lengths, for the segmented Live Update bar. */
+        val segmentsSec: List<Int>,
+        /** Whole seconds of the plan done; only changes once a second. */
+        val doneSec: Int,
     )
 
     private fun WorkoutRunState.toProgress(): WorkoutProgress? {
@@ -139,6 +143,8 @@ class TreadmillConnectionService : LifecycleService() {
             secondsLeft = active.segmentRemainingSec,
             progressPermille = (active.planProgress * 1000).toInt(),
             paused = active.phase == RunPhase.PAUSED,
+            segmentsSec = active.plan.segments.map { it.durationSec },
+            doneSec = active.plan.segments.take(active.index).sumOf { it.durationSec } + (active.segmentElapsedMs / 1000).toInt(),
         )
     }
 
@@ -187,7 +193,14 @@ class TreadmillConnectionService : LifecycleService() {
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .apply {
                 if (workout != null) {
-                    setProgress(1000, workout.progressPermille, false)
+                    // Android 16 Live Update: one segment per interval, time left as the status bar chip.
+                    setStyle(
+                        NotificationCompat.ProgressStyle()
+                            .setProgressSegments(workout.segmentsSec.map { NotificationCompat.ProgressStyle.Segment(it.coerceAtLeast(1)) })
+                            .setProgress(workout.doneSec),
+                    )
+                    setRequestPromotedOngoing(true)
+                    if (!workout.paused) setShortCriticalText(Units.formatDuration(workout.secondsLeft))
                     setSubText(text)
                     if (workout.paused) {
                         addAction(0, getString(R.string.resume), serviceIntent(ACTION_RESUME_WORKOUT, 3))

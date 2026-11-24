@@ -7,6 +7,8 @@ import com.example.ftmstreadmill.ui.theme.ThemePresets
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -17,8 +19,17 @@ class SettingsRepositoryThemeTest {
     private suspend fun theme() = repository.settings.first().theme
 
     @Test
-    fun defaultsToWallpaperThemeFollowingSystem() = runTest {
+    fun defaultsToDeckThemeFollowingSystem() = runTest {
         assertEquals(ThemeSettings(), theme())
+        assertEquals(ThemeSettings.PRESET_DECK, theme().presetId)
+        assertTrue(ThemePresets.isDeck(theme()))
+        assertNull(ThemePresets.colorsFor(theme()))
+    }
+
+    @Test
+    fun wallpaperIsNotDeck() = runTest {
+        repository.setThemePreset(ThemeSettings.PRESET_DYNAMIC)
+        assertFalse(ThemePresets.isDeck(theme()))
         assertNull(ThemePresets.colorsFor(theme()))
     }
 
@@ -51,6 +62,7 @@ class SettingsRepositoryThemeTest {
 
         assertEquals(DarkMode.SYSTEM, theme().darkMode)
         assertNull(ThemePresets.colorsFor(theme()))
+        assertTrue(ThemePresets.isDeck(theme()))
     }
 
     @Test
