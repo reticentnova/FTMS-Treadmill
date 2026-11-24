@@ -1,0 +1,1367 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FTMS Treadmill redesign prototype</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+[data-theme=dark]{
+  --belt:#1C2024; --deck:#2A2F35; --deck2:#353B42; --line:#3D444C;
+  --chalk:#EEF0F2; --muted:#A4ACB5;
+  --speed:#5AA9FF; --speed-ink:#0B2440; --speed-soft:rgba(90,169,255,.16);
+  --grade:#F2B33D; --grade-ink:#3A2700; --grade-soft:rgba(242,179,61,.17);
+  --stop:#E8392F;
+  --stage:#30353B; --stage-ink:#E6E9EC; --stage-muted:#AEB5BC; --stage-line:#454C54;
+  --scrim:rgba(0,0,0,.55); --tread:rgba(255,255,255,.045);
+}
+[data-theme=light]{
+  --belt:#ECEEF0; --deck:#FFFFFF; --deck2:#E0E4E8; --line:#CCD2D8;
+  --chalk:#1C2024; --muted:#525A64;
+  --speed:#1B65B8; --speed-ink:#FFFFFF; --speed-soft:rgba(27,101,184,.11);
+  --grade:#8F5B00; --grade-ink:#FFFFFF; --grade-soft:rgba(143,91,0,.12);
+  --stop:#D02C23;
+  --stage:#C8CDD2; --stage-ink:#1C2024; --stage-muted:#454D56; --stage-line:#AEB5BC;
+  --scrim:rgba(20,24,28,.42); --tread:rgba(0,0,0,.05);
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--stage);color:var(--stage-ink);font:400 15px/1.45 Barlow,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:0;padding:0}
+button:disabled{cursor:default}
+:focus-visible{outline:2px solid var(--chalk);outline-offset:2px}
+.page :focus-visible{outline-color:var(--stage-ink)}
+.phone :focus-visible{outline-color:var(--chalk)}
+.num{font-family:"Barlow Semi Condensed","Roboto Condensed","Arial Narrow",Barlow,sans-serif;font-variant-numeric:tabular-nums;font-weight:600;letter-spacing:-.01em}
+.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* ---------- page ---------- */
+.page{display:grid;grid-template-columns:210px auto 280px;gap:48px;justify-content:center;align-items:start;padding:40px 32px 64px}
+.index h1{font:600 22px/1.2 "Barlow Semi Condensed",sans-serif;margin:0 0 6px}
+.index>p{margin:0 0 24px;color:var(--stage-muted);font-size:14px}
+.index h2{font-size:15px;font-weight:600;margin:20px 0 4px}
+.index ul{list-style:none;margin:0;padding:0}
+.ix{display:block;width:100%;text-align:left;padding:7px 10px;border-radius:12px;color:var(--stage-muted);font-size:15px}
+.ix:hover{color:var(--stage-ink);background:var(--stage-line)}
+.ix[aria-current=true]{color:var(--stage-ink);background:var(--stage-line);font-weight:600}
+.stagecol{display:flex;flex-direction:column;align-items:center;gap:20px}
+.toolbar{display:flex;flex-wrap:wrap;gap:12px;justify-content:center}
+.tgl{display:flex;border:1px solid var(--stage-line);border-radius:12px;padding:3px}
+.tgl button{padding:6px 14px;border-radius:9px;font-size:14px;color:var(--stage-muted);min-height:36px}
+.tgl button[aria-pressed=true]{background:var(--stage-ink);color:var(--stage)}
+.tgl button:disabled{opacity:.45}
+.notes h2{font:600 22px/1.2 "Barlow Semi Condensed",sans-serif;margin:0 0 12px}
+.notes ul{margin:0;padding-left:18px;color:var(--stage-ink)}
+.notes li{margin-bottom:10px;max-width:60ch}
+.notes .phase{color:var(--stage-muted);font-size:14px;margin-top:18px}
+.legend{margin-top:28px;padding-top:16px;border-top:1px solid var(--stage-line);font-size:14px;color:var(--stage-muted)}
+.legend b{font-weight:600}
+.sw{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:0}
+
+/* ---------- phone ---------- */
+.phone{width:390px;height:844px;border:10px solid #000;border-radius:48px;background:var(--belt);color:var(--chalk);
+  position:relative;overflow:hidden;display:flex;flex-direction:column;transition:width .3s,height .3s}
+.phone.is-land{width:844px;height:390px}
+.sbar{height:34px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 26px;font-size:14px}
+.phone.is-land .sbar{height:24px;padding:0 40px;font-size:12px}
+.sbar .r{display:flex;gap:6px;align-items:center}
+.sbar .i{width:16px;height:16px}
+.chip-run{display:inline-flex;align-items:center;gap:4px;background:var(--speed);color:var(--speed-ink);border-radius:12px;padding:1px 9px 1px 6px;font-size:13px;margin-left:8px}
+.chip-run .i{width:14px;height:14px;stroke-width:2.5}
+.scr{flex:1;overflow-y:auto;overflow-x:hidden;position:relative;scrollbar-width:none}
+.scr::-webkit-scrollbar{display:none}
+.scr.in{animation:fade .18s ease-out}
+@keyframes fade{from{opacity:.0}to{opacity:1}}
+.pad{padding:0 16px 24px}
+
+/* top bar */
+.tb{height:60px;display:flex;align-items:center;gap:2px;padding:0 6px 0 20px;flex:none}
+.tb.back{padding-left:4px}
+.tb h1{flex:1;margin:0;font:600 22px/1.2 Barlow,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ib{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;flex:none}
+.ib:hover{background:var(--deck)}
+.ib:disabled{opacity:.35}
+
+/* buttons */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 16px;white-space:nowrap;border-radius:12px;font-weight:600;font-size:16px}
+.btn-pri{background:var(--chalk);color:var(--belt);min-height:56px;border-radius:28px;font-size:17px}
+.btn-pri:hover{filter:brightness(.93)}
+.btn-sec{background:var(--deck);border:1px solid var(--line)}
+.btn-sec:hover{background:var(--deck2)}
+.btn-txt{color:var(--chalk);padding:0 12px}
+.btn-txt:hover{background:var(--deck)}
+.btn-stop{background:var(--stop);color:#fff;min-height:72px;width:100%;font-size:22px;border-radius:12px}
+.btn-stop:hover:not(:disabled){filter:brightness(1.07)}
+.btn.btn-stop:disabled{opacity:1;background:transparent;color:var(--muted);border:2px solid var(--line);font-size:20px}
+.btn-stop .stack{display:flex;flex-direction:column;align-items:flex-start;line-height:1.15}
+.btn-stop .why{font-size:13px;font-weight:400}
+.btn:disabled{opacity:.4}
+.full{width:100%}
+.row{display:flex;gap:8px;align-items:center}
+.grow{flex:1}
+
+/* segmented */
+.seg{display:flex;background:var(--deck);border-radius:12px;padding:4px;gap:2px}
+.seg button{flex:1;min-height:40px;border-radius:9px;font-weight:500;color:var(--muted);padding:0 8px;white-space:nowrap}
+.seg button[aria-pressed=true]{background:var(--chalk);color:var(--belt);font-weight:600}
+
+/* tiles and lists */
+.tile{background:var(--deck);border-radius:12px;padding:16px}
+.muted{color:var(--muted)}
+.sp{color:var(--speed)} .gr{color:var(--grade)}
+.h2{font-size:17px;font-weight:600;margin:24px 0 10px}
+.small{font-size:13px}
+.meta{display:flex;flex-wrap:wrap;gap:4px 14px;color:var(--muted);font-size:14px}
+.tag{display:inline-block;border:1px solid var(--line);border-radius:12px;padding:1px 9px;font-size:13px;color:var(--muted)}
+.tag.solid{background:var(--deck2);border-color:transparent;color:var(--chalk)}
+
+/* bottom nav */
+.nav{height:80px;flex:none;display:flex;background:var(--deck);padding-bottom:6px}
+.nav button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:13px;color:var(--muted)}
+.nav .pill{width:60px;height:32px;border-radius:12px;display:grid;place-items:center}
+.nav button[aria-current=page]{color:var(--chalk);font-weight:600}
+.nav button[aria-current=page] .pill{background:var(--deck2)}
+
+/* now running bar */
+.nr{flex:none;background:var(--deck2);position:relative;display:flex;align-items:center;gap:10px;padding:8px 6px 8px 16px;text-align:left;width:100%}
+.nr .prog{position:absolute;left:0;top:0;height:3px;background:var(--chalk)}
+.nr .t{font-weight:600;font-size:15px}
+.nr .d{font-size:13px;color:var(--muted)}
+.nr .beltmini{width:64px;height:24px;flex:none}
+
+/* sheet */
+.scrim{position:absolute;inset:0;background:var(--scrim);z-index:20;animation:fade .15s}
+.sheet{position:absolute;left:0;right:0;bottom:0;z-index:21;background:var(--deck);border-radius:28px 28px 0 0;padding:10px 20px 28px;max-height:88%;overflow:auto;animation:up .22s cubic-bezier(.2,.8,.2,1)}
+.sheet .grab{width:36px;height:4px;border-radius:2px;background:var(--line);margin:0 auto 16px}
+.sheet h2{margin:0 0 4px;font-size:22px;font-weight:600}
+@keyframes up{from{transform:translateY(40px);opacity:0}}
+
+/* toast */
+.toast{position:absolute;left:12px;right:12px;z-index:30;background:var(--chalk);color:var(--belt);border-radius:12px;padding:6px 6px 6px 16px;display:flex;align-items:center;gap:8px;min-height:52px;animation:up .2s}
+.toast .btn-txt{color:var(--belt);font-weight:600}
+
+/* readouts */
+.hero{display:grid;grid-template-columns:1fr 1fr;padding:8px 4px 4px}
+.ro{display:flex;flex-direction:column;align-items:center}
+.ro .lab{font-size:15px;font-weight:500}
+.ro .val{font-size:96px;line-height:.92;margin-top:4px}
+.ro .unit{font-size:17px;color:var(--muted)}
+.ro.ghost .val{color:var(--line)}
+.sec{display:grid;grid-template-columns:repeat(3,1fr);text-align:center;margin:18px 0 6px}
+.sec .v{font-size:26px;line-height:1.1}
+.sec .l{font-size:13px;color:var(--muted)}
+
+/* status row */
+.status{display:flex;align-items:center;gap:10px;background:var(--deck);border-radius:12px;padding:6px 6px 6px 14px;width:100%;text-align:left;min-height:52px}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--chalk);flex:none;box-shadow:0 0 0 3px var(--deck2)}
+.dot.off{background:transparent;border:2px solid var(--muted);box-shadow:none}
+.statusx{background:var(--deck);border-radius:0 0 12px 12px;margin-top:-8px;padding:14px 14px 14px}
+
+/* controls */
+.ctlblock{margin-top:16px}
+.ctlhead{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:8px}
+.ctlhead .lab{font-weight:600;font-size:16px}
+.stepper{display:flex;align-items:center;gap:10px}
+.stp{width:56px;height:56px;border-radius:50%;display:grid;place-items:center;flex:none}
+.stp.s{background:var(--speed-soft);color:var(--speed)} .stp.g{background:var(--grade-soft);color:var(--grade)}
+.stp:hover{filter:brightness(1.15)}
+.stp:disabled{opacity:.35}
+.stepper .tv{flex:1;text-align:center;font-size:28px}
+.stepper .tv small{font-family:Barlow;font-weight:400;font-size:15px;color:var(--muted);margin-left:4px}
+.chips{display:flex;gap:8px;margin-top:10px}
+.chips.wrap{flex-wrap:wrap}
+.chip{flex:1;min-height:44px;min-width:44px;border-radius:12px;border:1px solid var(--line);font-size:18px}
+.chip.s{color:var(--speed)} .chip.g{color:var(--grade)}
+.chip.s[aria-pressed=true]{background:var(--speed);color:var(--speed-ink);border-color:var(--speed)}
+.chip.g[aria-pressed=true]{background:var(--grade);color:var(--grade-ink);border-color:var(--grade)}
+.chip:disabled{opacity:.35}
+
+/* workouts */
+.search{display:flex;align-items:center;gap:10px;background:var(--deck);border-radius:28px;padding:0 16px;height:52px}
+.search input{flex:1;background:none;border:0;outline:0;font-size:16px;min-width:0}
+.search input::placeholder{color:var(--muted)}
+.search:focus-within{outline:2px solid var(--chalk);outline-offset:2px}
+.recent{display:flex;gap:10px;overflow-x:auto;padding-bottom:4px;margin:0 -16px;padding-left:16px;padding-right:16px;scrollbar-width:none}
+.rc{flex:none;width:136px;background:var(--deck);border-radius:12px;padding:12px;text-align:left}
+.rc .n{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rc svg{width:100%;height:30px;display:block;margin-top:10px}
+.wc{background:var(--deck);border-radius:12px;padding:14px 6px 14px 16px;margin-bottom:10px;display:block;width:100%;text-align:left;position:relative}
+.wc:hover{background:var(--deck2)}
+.wc .top{display:flex;align-items:center;gap:2px}
+.wc .n{flex:1;font-weight:600;font-size:17px}
+.wc .ds{color:var(--muted);font-size:14px;margin:2px 10px 10px 0}
+.wc svg.beltsvg{width:calc(100% - 10px);height:38px;display:block;margin-bottom:10px}
+.star{color:var(--muted)} .star[aria-pressed=true]{color:var(--chalk)}
+.star[aria-pressed=true] .i{fill:currentColor}
+.fab{position:sticky;bottom:16px;float:right;margin-top:6px;box-shadow:none}
+.beltsvg .b-s{fill:var(--speed)} .beltsvg .b-g{fill:var(--grade)}
+.empty{text-align:center;color:var(--muted);padding:40px 12px}
+
+/* segment rows */
+.segrow{display:flex;align-items:center;gap:12px;padding:12px 4px;border-bottom:1px solid var(--line)}
+.segrow:last-child{border-bottom:0}
+.segrow .n{flex:1;font-weight:500}
+.segrow .d{width:52px;text-align:right}
+.segrow .s{width:78px;text-align:right}
+.segrow .g{width:44px;text-align:right}
+.repeat{border:1px solid var(--line);border-radius:12px;padding:4px 12px;margin:6px 0}
+.repeat .rh{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:14px;padding:6px 0 2px}
+.repeat .rh .i{width:18px;height:18px}
+.bigbelt{width:100%;height:76px;display:block}
+.stickybar{position:sticky;bottom:0;padding:12px 16px 16px;background:linear-gradient(transparent,var(--belt) 30%)}
+
+/* editor */
+.field{background:var(--deck);border-radius:12px;padding:8px 14px 10px}
+.field label{display:block;font-size:13px;color:var(--muted)}
+.field input{width:100%;background:none;border:0;outline:0;font-size:18px;font-weight:600;padding:2px 0}
+.field:focus-within{outline:2px solid var(--chalk);outline-offset:2px}
+.edrow{display:flex;align-items:center;gap:10px;background:var(--deck);border-radius:12px;padding:12px 8px 12px 4px;margin-bottom:8px}
+.edrow .drag{color:var(--muted)}
+.edrow .n{flex:1;font-weight:600}
+.edopen{background:var(--deck);border-radius:12px;padding:12px 14px 16px;margin-bottom:8px;outline:2px solid var(--line)}
+.edopen .stepper{margin-top:12px}
+.edopen .stepper .lab{width:72px;font-weight:500}
+.edopen .stp{width:48px;height:48px}
+.edopen .stepper .tv{font-size:24px}
+.stp.n{background:var(--deck2);color:var(--chalk)}
+.hint{color:var(--muted);font-size:14px;margin-top:10px}
+
+/* run */
+.runtop{height:56px;display:flex;align-items:center;gap:2px;padding:0 6px 0 4px;flex:none}
+.runtop h1{flex:1;margin:0;font-size:19px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.runtop .ib[aria-pressed=true],.ltop .ib[aria-pressed=true]{background:var(--deck2)}
+.belt{position:relative;height:76px;background:var(--deck);overflow:hidden}
+.belt .tread{position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 22px,var(--tread) 22px 26px);animation:tread var(--tread-s,1.2s) linear infinite}
+.belt.paused .tread{animation-play-state:paused}
+@keyframes tread{to{background-position:-26px 0}}
+.belt .track{position:absolute;left:0;bottom:0;transition:transform 1s linear}
+.belt .ph{position:absolute;left:110px;top:0;bottom:0;width:2px;background:var(--chalk)}
+.belt .ph::before{content:"";position:absolute;left:-5px;top:0;border:6px solid transparent;border-top-color:var(--chalk)}
+.beltlab{display:flex;justify-content:space-between;padding:6px 16px 0;font-size:14px;color:var(--muted)}
+.beltlab b{color:var(--chalk);font-weight:600}
+.ringwrap{position:relative;width:200px;height:200px;margin:8px auto 4px}
+.ringwrap svg{position:absolute;inset:0}
+.ringwrap .rt{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.ringwrap .big{font-size:64px;line-height:1}
+.ringwrap .sm{font-size:14px;color:var(--muted)}
+.ringwrap .nm{font-size:18px;font-weight:600}
+.ring-p{transition:stroke-dashoffset 1s linear}
+.tiles2{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:0 16px}
+.tt{background:var(--deck);border-radius:12px;padding:12px}
+.tt .lab{font-weight:600;font-size:15px}
+.tt .v{font-size:40px;line-height:1.05}
+.tt .v small{font:400 15px Barlow;color:var(--muted);margin-left:3px}
+.tt .pl{font-size:13px;color:var(--muted);min-height:18px}
+.tt .stepper{gap:6px;margin-top:8px;justify-content:space-between}
+.tt .stp{width:52px;height:52px}
+.tt .chips{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.tt .chip{min-height:40px;font-size:17px}
+.upnext{padding:12px 16px 0;font-size:15px}
+.upnext .k{color:var(--muted)}
+.runstats{display:grid;grid-template-columns:repeat(3,1fr);text-align:center;padding:10px 16px 0}
+.runstats .v{font-size:22px}
+.runstats .l{font-size:13px;color:var(--muted)}
+.runctl{display:flex;align-items:flex-start;justify-content:center;gap:28px;padding:14px 16px 18px}
+.rcb{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:13px;color:var(--muted)}
+.rcb .c{width:64px;height:64px;border-radius:50%;display:grid;place-items:center;background:var(--deck);color:var(--chalk)}
+.rcb .c.stop{background:var(--stop);color:#fff}
+.rcb .c.main{width:84px;height:84px;background:var(--chalk);color:var(--belt)}
+.rcb .c.main .i{width:34px;height:34px}
+.rcb:disabled{opacity:.35}
+.lockbar{margin:0 16px 8px;background:var(--deck2);border-radius:12px;padding:10px 14px;font-size:14px;display:flex;gap:10px;align-items:center}
+.lockbar .i{width:20px;height:20px}
+[data-locked] [data-lockable]:disabled{opacity:.28}
+.holdring{position:absolute;inset:2px;pointer-events:none}
+.holdring circle{transition:none}
+.holding .holdring circle{transition:stroke-dashoffset 1s linear;stroke-dashoffset:0 !important}
+.lockbtn{position:relative}
+
+/* glance */
+.gl{display:flex;flex-direction:column;min-height:100%}
+.segbar{display:flex;gap:3px;padding:0 16px}
+.segbar span{flex:1;height:8px;border-radius:2px;background:var(--deck2)}
+.segbar span.done{background:var(--muted)}
+.segbar span.cur{background:var(--chalk)}
+.gl .where{padding:16px 16px 0;font-size:20px;font-weight:600}
+.gl .where .muted{font-weight:400}
+.gl .left{font-size:128px;line-height:.95;text-align:center;margin:14px 0 2px}
+.gl .leftl{text-align:center;color:var(--muted);font-size:15px}
+.gl .hero .val{font-size:88px}
+.gl .upnext{text-align:center}
+.gl .pausebig{margin:16px 16px 0;min-height:96px;border-radius:28px;background:var(--chalk);color:var(--belt);font-size:24px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:12px}
+.gl .pausebig .i{width:32px;height:32px}
+.gl .mini{display:flex;justify-content:center;gap:12px;padding:14px 16px 18px}
+.gl .mini .c{width:56px;height:56px;border-radius:50%;display:grid;place-items:center;background:var(--deck)}
+.gl .mini .c.s{background:var(--speed-soft);color:var(--speed)}
+.gl .mini .c.stop{background:var(--stop);color:#fff}
+
+/* landscape run */
+.land{display:grid;grid-template-columns:330px 1fr;height:100%}
+.land .lft{border-right:1px solid var(--line);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 12px}
+.land .lft .ringwrap{width:170px;height:170px;margin:0}
+.land .lft .big{font-size:52px}
+.land .rgt{padding:6px 16px 0;display:flex;flex-direction:column}
+.land .tiles2{padding:0}
+.land .tt{display:grid;grid-template-columns:1fr auto;column-gap:8px;padding:10px 12px}
+.land .tt .stepper{grid-column:2;grid-row:1 / span 3;margin:0;align-self:center;gap:6px}
+.land .tt .stp{width:48px;height:48px}
+.land .tt .chips{grid-column:1 / -1;grid-template-columns:repeat(4,1fr);margin-top:8px}
+.land .tt .chip{min-height:40px}
+.land .tt .v{font-size:34px}
+.land .runctl{padding:10px 0 0;gap:24px}
+.land .rcb .c{width:56px;height:56px}
+.land .rcb .c.main{width:68px;height:68px}
+.land .ltop{display:flex;align-items:center;gap:12px;padding:0 6px 0 4px;height:44px}
+.land .ltop h1{margin:0;font-size:17px;font-weight:600;flex:none}
+.land .ltop .segbar{flex:1;padding:0}
+
+/* summary, stats */
+.statgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px 8px}
+.statgrid .v{font-size:28px;line-height:1.1}
+.statgrid .l{font-size:13px;color:var(--muted)}
+.donehead{display:flex;align-items:center;gap:12px;margin:8px 0 18px}
+.donehead .ck{width:44px;height:44px;border-radius:50%;background:var(--chalk);color:var(--belt);display:grid;place-items:center}
+
+/* history */
+.week{display:flex;gap:16px;align-items:center}
+.week .big{font-size:22px;font-weight:600}
+.streak{display:flex;align-items:center;gap:4px;font-size:14px;color:var(--muted);margin-left:auto;align-self:flex-start}
+.streak .i{width:18px;height:18px}
+.rec{display:grid;grid-template-columns:1fr auto auto;gap:10px 16px;align-items:baseline}
+.rec .v{font-size:20px}
+.sess{display:block;width:100%;text-align:left;background:var(--deck);border-radius:12px;padding:12px 16px;margin-bottom:8px}
+.sess:hover{background:var(--deck2)}
+.sess .top{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.sess .n{font-weight:600}
+.chart text{font:500 11px Barlow;fill:var(--muted)}
+.chart .axis{stroke:var(--line);stroke-width:1}
+.bar{fill:var(--deck2)} .bar.cur{fill:var(--chalk)}
+.splits{display:grid;grid-template-columns:1fr auto auto;gap:8px 18px;font-size:15px}
+.menu a,.menu button{display:flex;gap:14px;align-items:center;width:100%;padding:14px 4px;text-align:left;font-size:16px;border-bottom:1px solid var(--line)}
+.menu button:last-child{border-bottom:0}
+
+/* settings */
+.sgroup{margin-top:22px}
+.sgroup>h2{font-size:15px;font-weight:600;color:var(--muted);margin:0 0 8px 4px}
+.sgroup .card{background:var(--deck);border-radius:12px;padding:4px 0}
+.srow{display:flex;align-items:center;gap:12px;padding:12px 16px;min-height:56px;width:100%;text-align:left}
+.srow+.srow{border-top:1px solid var(--line)}
+.srow .tx{flex:1}
+.srow .sub{font-size:13px;color:var(--muted)}
+.srow.inner{display:block}
+.sw2{width:52px;height:32px;border-radius:16px;background:var(--deck2);border:2px solid var(--line);position:relative;flex:none;transition:background .15s}
+.sw2::after{content:"";position:absolute;top:4px;left:4px;width:20px;height:20px;border-radius:50%;background:var(--muted);transition:transform .15s}
+[aria-checked=true] .sw2{background:var(--chalk);border-color:var(--chalk)}
+[aria-checked=true] .sw2::after{transform:translateX(20px);background:var(--belt)}
+.swatches{display:flex;flex-wrap:wrap;gap:12px;margin-top:12px}
+.swb{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;color:var(--muted);width:52px}
+.swb .c{width:44px;height:44px;border-radius:50%;border:3px solid transparent;display:block}
+.swb[aria-pressed=true]{color:var(--chalk);font-weight:600}
+.swb[aria-pressed=true] .c{outline:2px solid var(--chalk);outline-offset:2px}
+.mchips{display:flex;gap:6px}
+.mchips span{border:1px solid var(--line);border-radius:12px;padding:2px 9px;font-size:15px}
+
+/* lock screen */
+.ls{min-height:100%;background:var(--belt);padding:20px 12px}
+.ls .clock{text-align:center;font-size:84px;line-height:1;margin-top:28px}
+.ls .date{text-align:center;color:var(--muted);margin-bottom:36px}
+.notif{background:var(--deck);border-radius:28px;padding:16px 18px 8px;display:block;width:100%;text-align:left}
+.notif .app{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted)}
+.notif .app .i{width:16px;height:16px}
+.notif .t{font-weight:600;font-size:17px;margin-top:8px}
+.notif .segbar{padding:0;margin:12px 0 4px}
+.notif .acts{display:flex;justify-content:space-between;margin-top:6px}
+.notif .acts .btn{min-height:44px;padding:0 10px;font-size:15px}
+
+/* responsive page */
+@media (max-width:1240px){
+  .page{grid-template-columns:200px auto;gap:32px}
+  .notes{grid-column:1 / -1;max-width:720px;justify-self:center}
+}
+@media (max-width:1100px){ .page.island{grid-template-columns:1fr} .page.island .index ul{display:flex;flex-wrap:wrap;gap:4px} .page.island .ix{width:auto} }
+@media (max-width:720px){
+  .page{grid-template-columns:1fr;padding:16px 8px 40px;gap:20px}
+  .index ul{display:flex;flex-wrap:wrap;gap:4px}
+  .ix{width:auto;border:1px solid var(--stage-line)}
+  .phone{width:min(390px,calc(100vw - 16px));border-width:6px;border-radius:40px}
+  .phone.is-land{width:calc(100vw - 16px);overflow-x:auto}
+  .notes{padding:0 8px}
+}
+@media (prefers-reduced-motion:reduce){
+  .belt .tread{animation:none}
+  .belt .track,.ring-p,.phone{transition:none}
+  .scr.in,.sheet,.scrim,.toast{animation:none}
+  .holding .holdring circle{transition:none}
+}
+</style>
+</head>
+<body>
+<div class="page" id="page">
+  <nav class="index" aria-label="Screens">
+    <h1>FTMS Treadmill</h1>
+    <p>Redesign prototype. Pick a screen here or tap around inside the phone; it behaves like the app.</p>
+    <div id="ixlist"></div>
+  </nav>
+  <div class="stagecol">
+    <div class="phone" id="phone" aria-label="App preview"></div>
+    <div class="toolbar">
+      <div class="tgl" role="group" aria-label="Units">
+        <button data-units="imp">mph, mi</button><button data-units="met">km/h, km</button>
+      </div>
+      <div class="tgl" role="group" aria-label="Theme">
+        <button data-themebtn="dark">Dark</button><button data-themebtn="light">Light</button>
+      </div>
+      <div class="tgl" role="group" aria-label="Orientation">
+        <button data-orient="portrait">Portrait</button><button data-orient="landscape" id="landbtn">Landscape</button>
+      </div>
+    </div>
+  </div>
+  <aside class="notes" id="notes" aria-live="polite"></aside>
+</div>
+
+<script>
+/* ================= data ================= */
+const MI = 1609.344, KPM = 1.609344;
+const W = {
+  rolling:{name:'Rolling Hills',desc:'Alternate climbs and flats to build strength without running.',mine:true,used:1,blocks:[
+    {name:'Warmup',dur:300,kmh:3.22,inc:0},
+    {rep:5,segs:[{name:'Hill',dur:120,kmh:5.15,inc:6},{name:'Flat',dur:120,kmh:5.47,inc:1}]},
+    {name:'Cooldown',dur:300,kmh:3.22,inc:0}]},
+  tempo:{name:'Tempo 5K',desc:'A steady effort you could hold for an hour, between an easy warmup and cooldown.',mine:true,used:3,blocks:[
+    {name:'Warmup',dur:600,kmh:6.4,inc:1},{name:'Tempo',dur:1500,kmh:9.2,inc:1},{name:'Cooldown',dur:600,kmh:5.6,inc:0}]},
+  ladder:{name:'Incline ladder',desc:'Climb two percent at a time, then come back down.',mine:true,used:2,blocks:[
+    {name:'Warmup',dur:300,kmh:4.8,inc:0},{name:'Step 1',dur:180,kmh:4.8,inc:2},{name:'Step 2',dur:180,kmh:4.8,inc:4},
+    {name:'Step 3',dur:180,kmh:4.8,inc:6},{name:'Step 4',dur:180,kmh:4.8,inc:8},{name:'Step 5',dur:180,kmh:4.8,inc:6},
+    {name:'Step 6',dur:180,kmh:4.8,inc:4},{name:'Step 7',dur:180,kmh:4.8,inc:2},{name:'Cooldown',dur:300,kmh:4.0,inc:0}]},
+  lunch:{name:'Lunch walk',desc:'Brisk and flat, short enough for a break.',mine:true,used:0,blocks:[{name:'Walk',dur:1500,kmh:5.6,inc:1}]},
+  hiit:{name:'HIIT 30/30',desc:'Thirty seconds hard, thirty seconds easy, ten times.',preset:true,blocks:[
+    {name:'Warmup',dur:300,kmh:5.6,inc:1},{rep:10,segs:[{name:'Hard',dur:30,kmh:11.3,inc:1},{name:'Easy',dur:30,kmh:5.6,inc:1}]},
+    {name:'Cooldown',dur:300,kmh:4.8,inc:0}]},
+  twelve:{name:'12-3-30',desc:'Thirty minutes of steep walking at one steady pace.',preset:true,blocks:[{name:'Climb',dur:1800,kmh:4.83,inc:12}]},
+  pyramid:{name:'Speed pyramid',desc:'Speed rises every two minutes, then falls back.',preset:true,blocks:[
+    {name:'Warmup',dur:300,kmh:5,inc:1},{name:'Up 1',dur:120,kmh:6.5,inc:1},{name:'Up 2',dur:120,kmh:8,inc:1},{name:'Peak',dur:120,kmh:9.5,inc:1},
+    {name:'Down 1',dur:120,kmh:8,inc:1},{name:'Down 2',dur:120,kmh:6.5,inc:1},{name:'Cooldown',dur:300,kmh:4.5,inc:0}]},
+  easy:{name:'Easy start',desc:'Twenty gentle minutes for your first sessions.',preset:true,blocks:[
+    {name:'Warmup',dur:300,kmh:3.5,inc:0},{name:'Walk',dur:600,kmh:4.5,inc:1},{name:'Cooldown',dur:300,kmh:3.5,inc:0}]},
+};
+const SESS = [
+  {id:'s0',wid:'lunch',when:'Today, 12:10 PM',month:'November 2026',status:'Completed',dur:1502,m:2340,kcal:118,elev:7},
+  {id:'s1',wid:'rolling',when:'Mon, Nov 23, 7:12 AM',month:'November 2026',status:'Completed',dur:1802,m:2607,kcal:212,elev:45},
+  {id:'s2',wid:'free',name:'Just run',when:'Sat, Nov 21, 8:40 AM',month:'November 2026',status:'Ended early',dur:1240,m:2950,kcal:160,elev:4},
+  {id:'s3',wid:'hiit',when:'Thu, Nov 19, 6:55 PM',month:'November 2026',status:'Completed',dur:1500,m:2810,kcal:190,elev:8},
+  {id:'s4',wid:'tempo',when:'Sun, Nov 15, 9:05 AM',month:'November 2026',status:'Completed',dur:2700,m:5640,kcal:340,elev:16},
+  {id:'s5',wid:'twelve',when:'Fri, Oct 30, 6:20 PM',month:'October 2026',status:'Completed',dur:1800,m:2415,kcal:255,elev:290},
+];
+const RANGE = {min:0.8, max:16.1, incMax:12};
+
+/* ================= state ================= */
+const S = {
+  units:'imp', theme:'dark', orient:'portrait',
+  screen:'conn', stack:[], conn:'on', sheet:null, connecting:false, statusOpen:false, notifAsk:true, beltPaused:false,
+  target:{kmh:5.47, inc:2}, actual:{kmh:5.47, inc:2},
+  run:null, lastSeg:-1, glance:false, locked:false,
+  libTab:'mine', query:'', sort:'Recent', favs:{rolling:true,ladder:true}, detailId:'rolling',
+  goal:'none', goalSec:1800, goalM:3218.688,
+  edEnds:'dist', edDistM:804.672, edDur:120, edKmh:5.15, edInc:6,
+  sessionId:'s1', deleted:{}, trendMetric:'dist', trendSpan:'weeks', hcSent:{},
+  set:{autoRe:true, beeps:true, voice:true, vib:true, hc:false, preset:'deck', mode:'dark', goal:3},
+  toast:null, enteredAt:0,
+};
+
+/* ================= units ================= */
+const imp = () => S.units === 'imp';
+const sp = k => imp() ? k / KPM : k;
+const fromSp = v => imp() ? v * KPM : v;
+const fSpeed = k => sp(k).toFixed(1);
+const uSpeed = () => imp() ? 'mph' : 'km/h';
+const fDist = m => (imp() ? m / MI : m / 1000).toFixed(2);
+const uDist = () => imp() ? 'mi' : 'km';
+const fPace = k => { if (k < .5) return '–'; const min = imp() ? 60 / (k / KPM) : 60 / k; const s = Math.round(min * 60); return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`; };
+const uPace = () => imp() ? '/mi' : '/km';
+const fElev = m => imp() ? `${Math.round(m * 3.28084)} ft` : `${Math.round(m)} m`;
+const fDur = s => { s = Math.max(0, Math.round(s)); const h = Math.floor(s/3600), m = Math.floor(s%3600/60), x = s%60;
+  return h ? `${h}:${String(m).padStart(2,'0')}:${String(x).padStart(2,'0')}` : `${m}:${String(x).padStart(2,'0')}`; };
+const fInc = i => i.toFixed(1);
+const speedChips = () => imp() ? [2,3,4,6] : [3,5,8,10];
+const incChips = [0,2,5,10];
+const clampK = k => Math.min(RANGE.max, Math.max(RANGE.min, k));
+
+/* ================= icons ================= */
+const IC = {
+  back:'<path d="M20 12H5M11 5l-7 7 7 7"/>',
+  gear:'<circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="6.5"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/>',
+  gauge:'<path d="M4 17a8 8 0 1 1 16 0"/><path d="M12 17l4-5"/>',
+  profile:'<path d="M3 19v-6h4V9h4v6h4V6h4v13"/>',
+  history:'<path d="M3.5 12a8.5 8.5 0 1 0 2.5-6"/><path d="M3 4v4h4"/><path d="M12 8v4l3 2"/>',
+  plus:'<path d="M12 5v14M5 12h14"/>', minus:'<path d="M5 12h14"/>',
+  play:'<path d="M8 5v14l11-7z" fill="currentColor"/>',
+  pause:'<path d="M8.5 5v14M15.5 5v14" stroke-width="3"/>',
+  stop:'<rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/>',
+  skip:'<path d="M6 5l9 7-9 7z" fill="currentColor"/><path d="M18 5v14"/>',
+  lock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  unlock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 7.5-2"/>',
+  eye:'<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  grid:'<path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/>',
+  bt:'<path d="M7 7l10 10-5 5V2l5 5L7 17"/>',
+  search:'<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
+  star:'<path d="M12 3l2.8 5.8 6.2.8-4.5 4.4 1.1 6.2-5.6-2.9-5.6 2.9 1.1-6.2L3 9.6l6.2-.8z"/>',
+  more:'<circle cx="12" cy="5" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="19" r="1.6" fill="currentColor"/>',
+  down:'<path d="M6 9l6 6 6-6"/>', up:'<path d="M6 15l6-6 6 6"/>', right:'<path d="M9 6l6 6-6 6"/>',
+  check:'<path d="M5 12l5 5 9-10"/>',
+  share:'<path d="M12 3v12M7 8l5-5 5 5M5 14v6h14v-6"/>',
+  trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
+  edit:'<path d="M4 20h4L19 9l-4-4L4 16z"/>',
+  close:'<path d="M6 6l12 12M18 6L6 18"/>',
+  bell:'<path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/>',
+  folder:'<path d="M3 6h6l2 2h10v11H3z"/>',
+  flame:'<path d="M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-3 2-4 2-7 2 1 3 3 3 5 1-2 1-6 1-9z"/>',
+  heart:'<path d="M12 20s-8-5-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 9c0 6-8 11-8 11z"/>',
+  repeat:'<path d="M4 12V9a3 3 0 0 1 3-3h12M16 3l3 3-3 3M20 12v3a3 3 0 0 1-3 3H5M8 21l-3-3 3-3"/>',
+  drag:'<path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" stroke-width="3"/>',
+  wifi:'<path d="M2 9a15 15 0 0 1 20 0M5.5 12.5a10 10 0 0 1 13 0M9 16a5 5 0 0 1 6 0"/><circle cx="12" cy="19.5" r="1" fill="currentColor"/>',
+  batt:'<rect x="2" y="7" width="18" height="10" rx="2"/><path d="M22 10v4"/><rect x="4" y="9" width="11" height="6" fill="currentColor" stroke="none"/>',
+  add:'<path d="M12 5v14M5 12h14"/>',
+};
+const ic = (n, cls='') => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${IC[n]}</svg>`;
+
+/* ================= workout helpers ================= */
+function getW(id){ return id === 'free' ? freeWorkout() : W[id]; }
+function freeWorkout(){
+  const k = S.run && S.run.wid === 'free' ? S.run.startKmh : S.target.kmh;
+  const i = S.run && S.run.wid === 'free' ? S.run.startInc : S.target.inc;
+  const g = S.run && S.run.wid === 'free' ? S.run.goal : S.goal;
+  const dur = g === 'time' ? S.goalSec : g === 'dist' ? Math.round(S.goalM / (k / 3.6)) : null;
+  return {name:'Just run', desc:'', blocks:[{name: g === 'none' ? 'Until you stop' : 'Just run', dur, kmh:k, inc:i, distGoal: g === 'dist'}]};
+}
+function flat(w){
+  const out = [];
+  w.blocks.forEach(b => { if (b.rep) { for (let r = 0; r < b.rep; r++) b.segs.forEach(s => out.push({...s})); } else out.push({...b}); });
+  return out;
+}
+const totalDur = segs => segs.some(s => s.dur == null) ? null : segs.reduce((a, s) => a + s.dur, 0);
+const planDist = segs => segs.reduce((a, s) => a + (s.dur || 0) * s.kmh / 3.6, 0);
+function wMeta(w){
+  const segs = flat(w), t = totalDur(segs);
+  return `<span>${Math.round(t/60)} min</span><span>${segs.length} intervals</span><span>≈ ${fDist(planDist(segs))} ${uDist()}</span>`;
+}
+function beltSvg(segs, {w=300, h=40, maxK=12, maxI=12, gap=1.2, label=''} = {}){
+  const unit = segs.map(s => s.dur || 600); const total = unit.reduce((a,b) => a+b, 0);
+  let x = 0, out = '';
+  segs.forEach((s, n) => {
+    const sw = unit[n] / total * w, ih = s.inc / maxI * h * .3, sh = Math.max(2, Math.min(1, s.kmh / maxK) * (h * .7 - 1));
+    const ww = Math.max(.6, sw - gap).toFixed(2);
+    if (ih > 0) out += `<rect class="b-g" x="${x.toFixed(2)}" y="${(h-ih).toFixed(2)}" width="${ww}" height="${ih.toFixed(2)}"/>`;
+    out += `<rect class="b-s" x="${x.toFixed(2)}" y="${(h-ih-(ih>0?1:0)-sh).toFixed(2)}" width="${ww}" height="${sh.toFixed(2)}"/>`;
+    x += sw;
+  });
+  return `<svg class="beltsvg" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" ${label ? `role="img" aria-label="${label}"` : 'aria-hidden="true"'}>${out}</svg>`;
+}
+
+/* ================= run model ================= */
+function startRun(wid, elapsed = 0){
+  S.run = {wid, elapsed, paused:false, done:false, adj:{}, goal:S.goal, startKmh:S.target.kmh, startInc:S.target.inc};
+  S.lastSeg = -1; S.locked = false;
+}
+function ensureRun(){ if (!S.run || S.run.done) startRun('rolling', 558); }
+function runInfo(){
+  const r = S.run, w = getW(r.wid), segs = flat(w), total = totalDur(segs);
+  let t = 0, i = 0;
+  for (i = 0; i < segs.length; i++) { const d = segs[i].dur; if (d == null || r.elapsed < t + d || i === segs.length - 1) break; t += d; }
+  const seg = segs[i], into = r.elapsed - t;
+  let dist = 0, acc = 0;
+  for (let j = 0; j < segs.length; j++) { const d = segs[j].dur ?? Infinity; const used = Math.max(0, Math.min(d, r.elapsed - acc)); dist += used * (r.adj[j]?.kmh ?? segs[j].kmh) / 3.6; acc += d; if (acc >= r.elapsed) break; }
+  const kmh = r.adj[i]?.kmh ?? seg.kmh, inc = r.adj[i]?.inc ?? seg.inc;
+  return {w, segs, i, seg, into, segLeft: seg.dur != null ? seg.dur - into : null, total, remaining: total != null ? total - r.elapsed : null,
+    next: segs[i+1], kmh, inc, adjusted: kmh !== seg.kmh || inc !== seg.inc, dist, prog: seg.dur ? into / seg.dur : 0};
+}
+const kcalFor = (sec, m) => Math.round(m / 1000 * 62 + sec / 60 * 1.1);
+
+/* ================= screens ================= */
+const GROUPS = [
+  ['Treadmill', [['perm','First launch'],['disc','Not connected'],['picker','Choose a treadmill'],['conn','Connected'],['justrun','Just run']]],
+  ['Workouts', [['lib','Library'],['detail','Workout detail'],['editor','Editor']]],
+  ['During a workout', [['run','Run'],['glance','Glanceable'],['locked','Locked'],['land','Landscape'],['lockscreen','Lock screen'],['summary','Finished']]],
+  ['History', [['hist','History'],['session','Session detail']]],
+  ['Settings', [['settings','Settings']]],
+];
+const RUNSCREENS = ['run','glance','locked','land'];
+const TOP = {perm:'tread', disc:'tread', conn:'tread', lib:'work', hist:'hist'};
+
+const NOTES = {
+  perm:['First launch','Phase 2',[
+    'One plain sentence says why the permission is needed and that location isn\'t used, so the request doesn\'t feel like tracking.',
+    'Settings is a quiet text button for people who denied the request once; the main button does the common thing.',
+    'The settings gear sits on every tab, replacing today\'s overflow menu on this screen only.']],
+  disc:['Not connected','Phase 2',[
+    'The connection card expands only when there is something to do. Connected, it shrinks to one status row.',
+    'Readouts stay in place but empty, so the screen doesn\'t jump when the treadmill connects.',
+    'The notification request is explained in terms of what you get (stopping the belt from the lock screen) and is asked once.',
+    'Try Connect: it shows progress in the button instead of a separate spinner card.']],
+  picker:['Choose a treadmill','Phase 2',[
+    'Signal bars replace dBm values, and the MAC address moves to supporting text.',
+    'The treadmill you used last is marked and listed first.',
+    'When the list is empty, the tip says what usually fixes it: turn it on and close other connected apps.']],
+  conn:['Connected','Phases 1 to 3',[
+    'Speed and incline are the hero, at 96 px in condensed tabular numerals, readable from the deck. Speed is always blue and incline always amber.',
+    'Distance, time and pace appear only because this treadmill reports them. Calories and heart rate show up only when they\'re sent.',
+    'Shortcut chips come from per-unit lists, so switching units never produces values like 3.1. The chip that matches the target is highlighted.',
+    'Stop belt stays the largest control, in safety-key red, which is used nowhere else except delete.']],
+  justrun:['Just run','Phase 3',[
+    'Quick start records a run without building a workout first. It starts at the current target speed and incline.',
+    'A goal is optional. Time and distance goals give the run a ring and a finish; None runs until you stop.',
+    'The free run goes through the same engine, so it lands in History and can go to Health Connect.']],
+  lib:['Workouts','Phase 5',[
+    'Every card carries the workout\'s belt strip: blue blocks are speed, the amber base is incline. You can tell a hill workout from intervals before reading.',
+    'Search filters as you type. Starred workouts sort to the top, and Recently used comes from the existing last-used date.',
+    'Presets are a separate tab so your own workouts aren\'t buried.']],
+  detail:['Workout detail','Phases 3 and 5',[
+    'Repeats stay grouped as they were written, rather than expanded into 10 rows.',
+    'Speeds are blue and inclines amber in the segment list as well, matching the strip.',
+    'Start workout is the one primary button on the screen.']],
+  editor:['Editor','Phase 3',[
+    'Each interval can end after a time, a distance, or when you tap Skip.',
+    'Distance intervals show an estimate in time at the chosen speed, so totals still make sense.',
+    'Steppers replace typed numbers for speed and incline, matching the treadmill\'s own 0.1 steps.']],
+  run:['Run','Phase 4',[
+    'The profile moves under a fixed marker like the belt moves under your feet. What\'s behind the marker is done; what\'s ahead is coming.',
+    'The ring counts down the current interval, the biggest number on the screen.',
+    'Speed and incline tiles take the same shortcuts as the Treadmill tab. A changed value shows what was planned.',
+    'The eye button switches to glanceable mode; the lock disables everything except Pause.']],
+  glance:['Glanceable','Phase 4',[
+    'For when the phone is on the console and you\'re mid-stride: time left, speed and incline only, all in display sizes.',
+    'Pause is 96 px tall and full width. Everything else is smaller and further from the thumb.',
+    'Your choice of view is remembered for the next workout.']],
+  locked:['Locked','Phase 4',[
+    'Locking stops accidental taps from a sweaty hand or a towel. Pause always works, even while locked.',
+    'Hold the lock button for one second to unlock. A ring fills while you hold, so it\'s clear what\'s happening.',
+    'Stop belt on the treadmill and the safety key still work regardless.']],
+  land:['Landscape','Phase 4',[
+    'With the phone on its side on the console, the ring sits on the left and the controls on the right.',
+    'Shortcut chips line up in one row so the whole screen fits without scrolling.',
+    'Only the run screen gets a landscape layout; other screens keep their portrait column, capped in width.']],
+  lockscreen:['Lock screen','Phase 2',[
+    'An Android 16 Live Update: the status bar chip shows time left in the interval, visible above any app.',
+    'The progress bar has one segment per interval, matching the run screen.',
+    'Pause and Stop belt work without unlocking the phone.']],
+  summary:['Finished','Phases 6 and 7',[
+    'The summary leads with what you did: time, distance, pace, then the rest.',
+    'Elevation gain is computed from speed and incline samples, in feet or meters, never both.',
+    'Send to Health Connect says exactly what happens. After sending, the button reads Sent.']],
+  hist:['History','Phase 6',[
+    'The weekly goal ring and streak answer the first question people ask of a history: am I keeping it up?',
+    'Trends switch between distance and time, by week or month. The current week is the solid bar.',
+    'Records follow your units: fastest mile and 3 miles in imperial, fastest 1 km and 5 km in metric.']],
+  session:['Session detail','Phases 6 and 7',[
+    'Speed (blue line) and incline (amber area) over time come from samples the app already stores.',
+    'Splits are per mile or per kilometer to match your setting; the last partial split shows its length.',
+    'Delete is immediate with Undo, instead of a confirm dialog. Export and Share sit in one menu.']],
+  settings:['Settings','Phase 1',[
+    'Everything that was split between the overflow menu and the Workouts settings screen is in one place, reached from the gear on every tab.',
+    'Units and theme here drive the whole prototype. Try switching units and visiting any screen.',
+    'Deck is a new default theme built around the speed and incline colors; wallpaper colors and the existing presets remain.']],
+};
+
+/* ---------- shared pieces ---------- */
+function topBar(title, {back=false, acts=''} = {}){
+  return `<div class="tb ${back?'back':''}">${back ? `<button class="ib" data-act="back" aria-label="Back">${ic('back')}</button>` : ''}<h1>${title}</h1>${acts}</div>`;
+}
+const gearBtn = () => `<button class="ib" data-go="settings" aria-label="Settings">${ic('gear')}</button>`;
+function stepper(kind, val, unit, act, {disabled=false, label=''} = {}){
+  const c = kind === 'speed' ? 's' : kind === 'grade' ? 'g' : 'n';
+  const name = label || (kind === 'speed' ? 'speed' : 'incline');
+  return `<div class="stepper">
+    <button class="stp ${c}" data-act="${act}" data-arg="-1" aria-label="Decrease ${name}" ${disabled?'disabled':''} data-lockable>${ic('minus')}</button>
+    <div class="tv num">${val}<small>${unit}</small></div>
+    <button class="stp ${c}" data-act="${act}" data-arg="1" aria-label="Increase ${name}" ${disabled?'disabled':''} data-lockable>${ic('plus')}</button></div>`;
+}
+function speedChipRow(curK, act, {disabled=false, cls='chips'} = {}){
+  return `<div class="${cls}">${speedChips().map(v => `<button class="chip s num" data-act="${act}" data-arg="${v}" aria-pressed="${Math.abs(sp(curK) - v) < .05}" aria-label="Set speed ${v} ${uSpeed()}" ${disabled?'disabled':''} data-lockable>${v}</button>`).join('')}</div>`;
+}
+function incChipRow(cur, act, {disabled=false, cls='chips'} = {}){
+  return `<div class="${cls}">${incChips.map(v => `<button class="chip g num" data-act="${act}" data-arg="${v}" aria-pressed="${Math.abs(cur - v) < .05}" aria-label="Set incline ${v} percent" ${disabled?'disabled':''} data-lockable>${v}</button>`).join('')}</div>`;
+}
+function signal(n){ return `<svg width="22" height="16" viewBox="0 0 22 16" aria-label="Signal ${n} of 4" role="img">${[0,1,2,3].map(k => `<rect x="${k*6}" y="${12-k*4}" width="4" height="${4+k*4}" rx="1" fill="${k<n?'currentColor':'var(--line)'}"/>`).join('')}</svg>`; }
+
+/* ---------- Treadmill tab ---------- */
+function scrPerm(){
+  return topBar('Treadmill', {acts:gearBtn()}) + `<div class="pad">
+    <div style="margin:28px 0 22px">${beltSvg(flat(W.rolling), {w:358, h:64})}</div>
+    <h2 style="font-size:28px;line-height:1.15;margin:0 0 10px;font-weight:600">Find your treadmill</h2>
+    <p class="muted" style="font-size:17px;margin:0 0 24px;max-width:32ch">Allow Nearby devices so the app can find your treadmill over Bluetooth. It doesn't use your location.</p>
+    <button class="btn btn-pri full" data-act="grant">${ic('bt')}Allow nearby devices</button>
+    <button class="btn btn-txt full" style="margin-top:8px" data-act="toast" data-arg="Opens this app's page in Android settings.">Open app settings</button>
+  </div>`;
+}
+function scrDisc(){
+  const busy = S.connecting;
+  return topBar('Treadmill', {acts:gearBtn()}) + `<div class="pad">
+    <div class="tile">
+      <div class="row" style="gap:12px"><span class="dot off"></span><div class="grow"><div style="font-weight:600;font-size:17px">${busy ? 'Connecting' : 'Not connected'}</div>
+      <div class="muted small">Last used: NordicTrack T6.5</div></div></div>
+      <div class="row" style="margin-top:14px">
+        <button class="btn btn-pri grow" style="min-height:48px" data-act="connect" ${busy?'disabled':''}>${busy ? 'Connecting…' : 'Connect'}</button>
+        <button class="btn btn-sec grow" data-act="sheet" data-arg="picker" ${busy?'disabled':''}>Choose another</button>
+      </div>
+    </div>
+    ${S.notifAsk ? `<div class="tile" style="margin-top:12px">
+      <div class="row" style="gap:12px;align-items:flex-start">${ic('bell')}<div class="grow"><div style="font-weight:600">Allow notifications</div>
+      <div class="muted" style="font-size:14px">See time left and stop the belt from the lock screen while a workout runs.</div></div></div>
+      <div class="row" style="margin-top:10px;justify-content:flex-end"><button class="btn btn-txt" data-act="notif" data-arg="0">Not now</button><button class="btn btn-sec" data-act="notif" data-arg="1">Allow</button></div>
+    </div>` : ''}
+    <div class="hero" style="margin-top:28px">
+      <div class="ro ghost"><span class="lab sp">Speed</span><span class="val num">–.–</span><span class="unit">${uSpeed()}</span></div>
+      <div class="ro ghost"><span class="lab gr">Incline</span><span class="val num">–</span><span class="unit">%</span></div>
+    </div>
+    <p class="muted" style="text-align:center;margin:22px auto 0;max-width:30ch">Speed, incline and controls appear once a treadmill connects.</p>
+    <p style="text-align:center;margin-top:4px"><button class="btn btn-txt" data-go="lib">Browse workouts</button></p>
+  </div>`;
+}
+const beltMoving = () => !S.beltPaused && S.actual.kmh > 0;
+function scrConn(){
+  const a = S.actual, t = S.target, rp = S.beltPaused;
+  const run = S.run && !S.run.done;
+  return topBar('Treadmill', {acts:gearBtn()}) + `<div class="pad">
+    <button class="status" data-act="statusToggle" aria-expanded="${S.statusOpen}" style="${S.statusOpen?'border-radius:12px 12px 0 0':''}">
+      <span class="dot"></span><span class="grow"><b style="font-weight:600">NordicTrack T6.5</b> <span class="muted">connected</span></span>${ic(S.statusOpen?'up':'down')}</button>
+    ${S.statusOpen ? `<div class="statusx">
+      <div class="meta"><span>Speed ${fSpeed(RANGE.min)} to ${fSpeed(RANGE.max)} ${uSpeed()}</span><span>Incline 0 to ${RANGE.incMax} %</span></div>
+      <div class="row" style="margin-top:12px"><button class="btn btn-sec grow" data-act="disconnect">Disconnect</button><button class="btn btn-sec grow" data-act="sheet" data-arg="picker">Choose another</button></div></div>` : ''}
+    <div class="hero" style="margin-top:14px">
+      <div class="ro"><span class="lab sp">Speed</span><span class="val num sp" data-live="actK">${rp ? '0.0' : fSpeed(a.kmh)}</span><span class="unit">${uSpeed()}</span></div>
+      <div class="ro"><span class="lab gr">Incline</span><span class="val num gr" data-live="actI">${fInc(a.inc)}</span><span class="unit">%</span></div>
+    </div>
+    <div class="sec">
+      <div><div class="v num">0.42</div><div class="l">Distance, ${uDist()}</div></div>
+      <div><div class="v num">12:30</div><div class="l">Time</div></div>
+      <div><div class="v num" data-live="pace">${rp ? '–' : fPace(a.kmh)}</div><div class="l">Pace, min${uPace()}</div></div>
+    </div>
+    <div class="ctlblock">
+      <div class="ctlhead"><span class="lab sp">Speed</span><span class="muted small">Target</span></div>
+      ${stepper('speed', fSpeed(t.kmh), uSpeed(), 'tSpeed')}
+      ${speedChipRow(t.kmh, 'tSpeedSet')}
+    </div>
+    <div class="ctlblock">
+      <div class="ctlhead"><span class="lab gr">Incline</span><span class="muted small">Target</span></div>
+      ${stepper('grade', fInc(t.inc), '%', 'tInc')}
+      ${incChipRow(t.inc, 'tIncSet')}
+    </div>
+    <div class="row" style="margin-top:22px">
+      ${run ? `<button class="btn btn-pri grow" style="min-height:56px" data-go="run">${ic('profile')}Open ${getW(S.run.wid).name}</button>`
+            : `<button class="btn btn-pri grow" data-act="sheet" data-arg="justrun">${ic('play')}Just run</button>`}
+      <button class="btn btn-sec" style="min-height:56px;border-radius:28px;padding:0 22px" data-act="beltPause">${ic(rp?'play':'pause')}${rp?'Resume':'Pause'}</button>
+    </div>
+    ${beltMoving()
+      ? `<button class="btn btn-stop" style="margin-top:12px" data-act="beltStop">${ic('stop')}Stop belt</button>`
+      : `<button class="btn btn-stop" style="margin-top:12px" disabled aria-describedby="stopwhy">${ic('stop')}<span class="stack">Stop belt<span class="why" id="stopwhy">The belt isn't moving</span></span></button>`}
+  </div>`;
+}
+function sheetPicker(){
+  return `<div class="sheet" role="dialog" aria-label="Nearby treadmills"><div class="grab"></div>
+    <div class="row"><h2 class="grow">Nearby treadmills</h2><span class="muted small">Searching</span></div>
+    <div style="margin-top:12px">
+      <button class="srow" data-act="pick" style="padding-left:4px;padding-right:4px">${ic('gauge')}<span class="tx"><b style="font-weight:600">NordicTrack T6.5</b><div class="sub">Last used, C4:7C:8D:…</div></span><span class="sp">${signal(4)}</span></button>
+      <button class="srow" data-act="pick" style="padding-left:4px;padding-right:4px">${ic('gauge')}<span class="tx"><b style="font-weight:600">FS-A1B2C3</b><div class="sub">E0:5A:1B:…</div></span><span class="muted">${signal(2)}</span></button>
+    </div>
+    <p class="muted" style="font-size:14px;margin:16px 0 0">Don't see yours? Turn the treadmill on and close other apps that are connected to it.</p>
+  </div>`;
+}
+function sheetJustRun(){
+  const g = S.goal;
+  const goalCtl = g === 'time' ? stepper('n', fDur(S.goalSec), '', 'goalT', {label:'time goal'})
+    : g === 'dist' ? stepper('n', fDist(S.goalM), uDist(), 'goalD', {label:'distance goal'})
+    : `<p class="muted" style="margin:14px 0 0">Runs until you stop. Pause and Stop belt work as usual.</p>`;
+  return `<div class="sheet" role="dialog" aria-label="Just run"><div class="grab"></div>
+    <h2>Just run</h2>
+    <p class="muted" style="margin:0 0 18px">Recorded to History like any workout.</p>
+    <div style="font-weight:600;margin-bottom:8px">Goal</div>
+    <div class="seg" role="group" aria-label="Goal">${[['none','None'],['time','Time'],['dist','Distance']].map(([k,l]) => `<button data-act="goal" data-arg="${k}" aria-pressed="${g===k}">${l}</button>`).join('')}</div>
+    <div style="margin-top:14px;min-height:60px">${goalCtl}</div>
+    <p class="muted" style="margin:16px 0 14px">Starts at <span class="sp num">${fSpeed(S.target.kmh)} ${uSpeed()}</span> and <span class="gr num">${fInc(S.target.inc)} %</span>.</p>
+    <button class="btn btn-pri full" data-act="startFree">${ic('play')}Start</button>
+  </div>`;
+}
+
+/* ---------- Workouts ---------- */
+function scrLib(){
+  const q = S.query.trim().toLowerCase();
+  const ids = Object.keys(W).filter(id => (S.libTab === 'mine' ? W[id].mine : W[id].preset));
+  return topBar('Workouts', {acts:`<button class="ib" data-act="toast" data-arg="Opens the file picker to import a workout file." aria-label="Import workout">${ic('folder')}</button>${gearBtn()}`}) + `<div class="pad">
+    <label class="search">${ic('search')}<input id="q" type="search" placeholder="Search workouts" value="${S.query}" aria-label="Search workouts"></label>
+    <div class="row" style="margin-top:12px">
+      <div class="seg grow" role="group" aria-label="Show">
+        <button data-act="libTab" data-arg="mine" aria-pressed="${S.libTab==='mine'}">My workouts</button>
+        <button data-act="libTab" data-arg="presets" aria-pressed="${S.libTab==='presets'}">Presets</button></div>
+      <button class="btn btn-txt" data-act="sort" style="padding:0 8px">${S.sort}${ic('down')}</button>
+    </div>
+    ${S.libTab === 'mine' && !q ? `<div class="h2">Recently used</div><div class="recent">${['rolling','ladder','tempo'].map(id =>
+      `<button class="rc" data-act="open" data-arg="${id}"><div class="n">${W[id].name}</div><div class="muted small">${Math.round(totalDur(flat(W[id]))/60)} min</div>${beltSvg(flat(W[id]), {w:112,h:30})}</button>`).join('')}</div>` : ''}
+    <div class="h2">${S.libTab === 'mine' ? 'All workouts' : 'Presets'}</div>
+    <div id="wlist">${wList(ids, q)}</div>
+    <button class="btn btn-pri fab" data-go="editor">${ic('add')}New workout</button>
+  </div>`;
+}
+function wList(ids, q){
+  let list = ids.filter(id => !q || W[id].name.toLowerCase().includes(q) || W[id].desc.toLowerCase().includes(q));
+  if (S.sort === 'Name') list.sort((a,b) => W[a].name.localeCompare(W[b].name));
+  else if (S.sort === 'Duration') list.sort((a,b) => totalDur(flat(W[a])) - totalDur(flat(W[b])));
+  else list.sort((a,b) => (W[a].used ?? 9) - (W[b].used ?? 9));
+  list.sort((a,b) => (S.favs[b]?1:0) - (S.favs[a]?1:0));
+  if (!list.length) return `<div class="empty">No workouts match “${q}”.<br><button class="btn btn-txt" data-act="clearq" style="margin-top:8px">Clear search</button></div>`;
+  return list.map(id => `<div class="wc" role="button" tabindex="0" data-act="open" data-arg="${id}">
+      <div class="top"><span class="n">${W[id].name}</span>
+        <button class="ib star" data-act="fav" data-arg="${id}" aria-pressed="${!!S.favs[id]}" aria-label="Favorite ${W[id].name}">${ic('star')}</button>
+        <button class="ib" data-act="toast" data-arg="Menu: Edit, Duplicate, Export, Delete." aria-label="More options for ${W[id].name}">${ic('more')}</button></div>
+      <div class="ds">${W[id].desc}</div>
+      ${beltSvg(flat(W[id]), {w:300, h:38})}
+      <div class="meta">${wMeta(W[id])}</div></div>`).join('');
+}
+function segRow(s){
+  return `<div class="segrow"><span class="n">${s.name}</span><span class="d num">${fDur(s.dur)}</span><span class="s num sp">${fSpeed(s.kmh)} ${uSpeed()}</span><span class="g num gr">${s.inc} %</span></div>`;
+}
+function scrDetail(){
+  const w = W[S.detailId], segs = flat(w);
+  return topBar('', {back:true, acts:`<button class="ib" data-go="editor" aria-label="Edit workout">${ic('edit')}</button><button class="ib star" data-act="fav" data-arg="${S.detailId}" aria-pressed="${!!S.favs[S.detailId]}" aria-label="Favorite">${ic('star')}</button>`}) + `<div class="pad" style="padding-bottom:0">
+    <h2 style="font-size:30px;line-height:1.1;margin:0 0 6px;font-weight:600">${w.name}</h2>
+    <p class="muted" style="margin:0 0 10px;max-width:36ch">${w.desc}</p>
+    <div class="meta">${wMeta(w)}</div>
+    <div style="margin:18px 0 6px">${beltSvg(segs, {w:358, h:76, label:'Workout profile'})}</div>
+    <div class="row small muted" style="gap:16px"><span><span class="sw" style="background:var(--speed)"></span>Speed</span><span><span class="sw" style="background:var(--grade)"></span>Incline</span></div>
+    <div class="h2">Intervals</div>
+    ${w.blocks.map(b => b.rep ? `<div class="repeat"><div class="rh">${ic('repeat')}Repeat ${b.rep} times</div>${b.segs.map(segRow).join('')}</div>` : segRow(b)).join('')}
+  </div>
+  <div class="stickybar"><button class="btn btn-pri full" data-act="startW">${ic('play')}Start workout</button></div>`;
+}
+function scrEditor(){
+  const e = S.edEnds;
+  const first = e === 'time' ? `<div class="stepper"><span class="lab">Time</span>${stepperInner('n', fDur(S.edDur), '', 'edT', 'time')}</div>`
+    : e === 'dist' ? `<div class="stepper"><span class="lab">Distance</span>${stepperInner('n', fDist(S.edDistM), uDist(), 'edD', 'distance')}</div>`
+    : `<p class="hint" style="margin-top:12px">Runs until you tap Skip on the run screen.</p>`;
+  const est = e === 'dist' ? `<p class="hint">≈ ${fDur(S.edDistM / (S.edKmh / 3.6))} at this speed</p>` : '';
+  return topBar('Edit workout', {back:true, acts:`<button class="btn btn-txt" data-act="save">Save</button>`}) + `<div class="pad">
+    <div class="field"><label for="wn">Name</label><input id="wn" value="Rolling Hills"></div>
+    <div style="margin:16px 0 4px">${beltSvg(flat(W.rolling).map((s,n) => n%2 && n<11 ? {...s, kmh:S.edKmh, inc:S.edInc} : s), {w:358, h:56})}</div>
+    <div class="h2">Intervals</div>
+    ${edRow('Warmup', 300, 3.22, 0)}
+    <div class="repeat" style="padding:8px 10px">
+      <div class="rh" style="padding:2px 4px 8px">${ic('repeat')}<span class="grow">Repeat</span>${stepperMini()}</div>
+      <div class="edopen">
+        <div class="row"><span class="grow" style="font-weight:600;font-size:17px">Hill</span><button class="ib" data-act="toast" data-arg="Collapses this interval." aria-label="Collapse Hill">${ic('up')}</button></div>
+        <div class="small muted" style="margin:4px 0 6px">Ends after</div>
+        <div class="seg" role="group" aria-label="Ends after">${[['time','Time'],['dist','Distance'],['skip','When I skip']].map(([k,l]) => `<button data-act="edEnds" data-arg="${k}" aria-pressed="${e===k}">${l}</button>`).join('')}</div>
+        ${first}
+        <div class="stepper"><span class="lab sp">Speed</span>${stepperInner('s', fSpeed(S.edKmh), uSpeed(), 'edS', 'speed')}</div>
+        <div class="stepper"><span class="lab gr">Incline</span>${stepperInner('g', S.edInc, '%', 'edI', 'incline')}</div>
+        ${est}
+      </div>
+      ${edRow('Flat', 120, 5.47, 1)}
+    </div>
+    ${edRow('Cooldown', 300, 3.22, 0)}
+    <div class="row" style="margin-top:12px"><button class="btn btn-sec grow" data-act="toast" data-arg="Adds an interval at the end.">${ic('add')}Interval</button><button class="btn btn-sec grow" data-act="toast" data-arg="Adds a repeat block at the end.">${ic('repeat')}Repeat</button></div>
+  </div>`;
+}
+function stepperInner(c, val, unit, act, name){
+  return `<button class="stp ${c}" data-act="${act}" data-arg="-1" aria-label="Decrease ${name}">${ic('minus')}</button><div class="tv num">${val}<small>${unit}</small></div><button class="stp ${c}" data-act="${act}" data-arg="1" aria-label="Increase ${name}">${ic('plus')}</button>`;
+}
+function stepperMini(){ return `<span class="num" style="color:var(--chalk);font-size:17px">5 times</span>`; }
+function edRow(n, d, k, i){
+  return `<div class="edrow"><span class="drag">${ic('drag')}</span><span class="n">${n}</span><span class="num">${fDur(d)}</span><span class="num sp" style="width:70px;text-align:right">${fSpeed(k)} ${uSpeed()}</span><span class="num gr" style="width:36px;text-align:right">${i} %</span><button class="ib" data-act="toast" data-arg="Expands this interval for editing." aria-label="Expand ${n}">${ic('down')}</button></div>`;
+}
+
+/* ---------- run ---------- */
+const PPS = .5;
+function beltBand(R){
+  const segs = R.segs, unit = segs.map(s => s.dur || 1200), w = unit.reduce((a,b)=>a+b,0) * PPS, h = 64;
+  let x = 0, rects = '';
+  segs.forEach((s, n) => {
+    const sw = unit[n] * PPS, ih = s.inc / 12 * h * .3, sh = Math.max(3, Math.min(1, s.kmh / 12) * (h * .7 - 1));
+    if (ih > 0) rects += `<rect class="b-g" x="${x}" y="${h-ih}" width="${Math.max(1, sw-2)}" height="${ih}"/>`;
+    rects += `<rect class="b-s" x="${x}" y="${h-ih-(ih>0?1:0)-sh}" width="${Math.max(1, sw-2)}" height="${sh}"/>`;
+    x += sw;
+  });
+  const el = S.run.elapsed;
+  const speedS = Math.max(.25, 2.6 / Math.max(.5, R.kmh)).toFixed(2);
+  return `<div class="belt ${S.run.paused?'paused':''}" style="--tread-s:${speedS}s" aria-hidden="true"><div class="tread"></div>
+    <svg class="track beltsvg" id="btrack" width="${w}" height="${h}" style="transform:translateX(${110 - el*PPS}px)">
+      <defs><clipPath id="bdone"><rect id="bdoneR" x="0" y="0" width="${el*PPS}" height="${h}"/></clipPath></defs>
+      <g opacity=".32">${rects}</g><g clip-path="url(#bdone)">${rects}</g></svg>
+    <div class="ph"></div></div>`;
+}
+function ring(R, size = 200){
+  const r = size/2 - 8, C = 2 * Math.PI * r;
+  const p = R.seg.dur ? R.prog : 0;
+  const center = R.seg.dur != null
+    ? `<span class="sm">Interval ${R.i+1} of ${R.segs.length}</span><span class="big num" data-live="segLeft">${fDur(R.segLeft)}</span><span class="nm">${S.run.paused ? 'Paused' : R.seg.name}</span>`
+    : `<span class="sm">Elapsed</span><span class="big num" data-live="elapsed">${fDur(S.run.elapsed)}</span><span class="nm">${S.run.paused ? 'Paused' : R.seg.name}</span>`;
+  return `<div class="ringwrap"><svg viewBox="0 0 ${size} ${size}" aria-hidden="true"><circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="var(--deck2)" stroke-width="10"/>
+    <circle class="ring-p" data-live="ring" data-c="${C}" cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="var(--chalk)" stroke-width="10" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C*(1-p)}" transform="rotate(-90 ${size/2} ${size/2})"/></svg>
+    <div class="rt">${center}</div></div>`;
+}
+function runTop(R, glance){
+  const L = S.locked;
+  return `<div class="runtop"><button class="ib" data-act="back" aria-label="Minimize" data-lockable ${L?'disabled':''}>${ic('down')}</button><h1>${R.w.name}</h1>
+    <button class="ib" data-act="glance" aria-pressed="${glance}" aria-label="${glance ? 'Standard view' : 'Glanceable view'}" data-lockable ${L?'disabled':''}>${ic(glance ? 'grid' : 'eye')}</button>
+    ${lockBtn()}</div>`;
+}
+function lockBtn(){
+  const L = S.locked, C = 2 * Math.PI * 21;
+  return `<button class="ib lockbtn" id="lockbtn" data-act="lock" aria-pressed="${L}" aria-label="${L ? 'Hold to unlock controls' : 'Lock controls'}">${ic(L ? 'lock' : 'unlock')}
+    ${L ? `<svg class="holdring" viewBox="0 0 44 44"><circle cx="22" cy="22" r="21" fill="none" stroke="var(--chalk)" stroke-width="2" stroke-dasharray="${C}" stroke-dashoffset="${C}" transform="rotate(-90 22 22)"/></svg>` : ''}</button>`;
+}
+const lockNote = () => S.locked ? `<div class="lockbar">${ic('lock')}<span>Controls locked. Pause still works. Hold the lock to unlock.</span></div>` : '';
+function nextLine(R){
+  if (!R.next) return `<span class="k">Last interval</span>`;
+  return `<span class="k">Up next:</span> ${R.next.name}, <span class="num">${fDur(R.next.dur)}</span>, <span class="num sp">${fSpeed(R.next.kmh)} ${uSpeed()}</span>, <span class="num gr">${R.next.inc} %</span>`;
+}
+function targetTile(kind, R, compact){
+  const L = S.locked;
+  if (kind === 'speed') return `<div class="tt"><div class="lab sp">Speed</div>
+    <div class="v num sp">${fSpeed(R.kmh)}<small>${uSpeed()}</small></div>
+    <div class="pl">${R.kmh !== R.seg.kmh ? `Planned ${fSpeed(R.seg.kmh)}` : 'As planned'}</div>
+    <div class="stepper"><button class="stp s" data-act="rSpeed" data-arg="-1" aria-label="Decrease speed" data-lockable ${L?'disabled':''}>${ic('minus')}</button><button class="stp s" data-act="rSpeed" data-arg="1" aria-label="Increase speed" data-lockable ${L?'disabled':''}>${ic('plus')}</button></div>
+    ${speedChipRow(R.kmh, 'rSpeedSet', {disabled:L})}</div>`;
+  return `<div class="tt"><div class="lab gr">Incline</div>
+    <div class="v num gr">${fInc(R.inc)}<small>%</small></div>
+    <div class="pl">${R.inc !== R.seg.inc ? `Planned ${R.seg.inc}` : 'As planned'}</div>
+    <div class="stepper"><button class="stp g" data-act="rInc" data-arg="-1" aria-label="Decrease incline" data-lockable ${L?'disabled':''}>${ic('minus')}</button><button class="stp g" data-act="rInc" data-arg="1" aria-label="Increase incline" data-lockable ${L?'disabled':''}>${ic('plus')}</button></div>
+    ${incChipRow(R.inc, 'rIncSet', {disabled:L})}</div>`;
+}
+function runCtl(){
+  const L = S.locked, p = S.run.paused;
+  return `<div class="runctl">
+    <button class="rcb" data-act="runStop" data-lockable ${L?'disabled':''}><span class="c stop">${ic('stop')}</span>Stop</button>
+    <button class="rcb" data-act="runPause"><span class="c main">${ic(p ? 'play' : 'pause')}</span>${p ? 'Resume' : 'Pause'}</button>
+    <button class="rcb" data-act="runSkip" data-lockable ${L?'disabled':''}><span class="c">${ic('skip')}</span>Skip</button></div>`;
+}
+function scrRun(){
+  const R = runInfo();
+  if (S.orient === 'landscape') return scrLand(R);
+  if (S.glance) return scrGlance(R);
+  return runTop(R, false) + lockNote() + beltBand(R) +
+    `<div class="beltlab"><span>Elapsed <b class="num" data-live="elapsed">${fDur(S.run.elapsed)}</b></span>${R.remaining != null ? `<span>Remaining <b class="num" data-live="remaining">${fDur(R.remaining)}</b></span>` : ''}</div>
+    ${ring(R)}
+    <div class="tiles2">${targetTile('speed', R)}${targetTile('grade', R)}</div>
+    <p class="upnext">${nextLine(R)}</p>
+    <div class="runstats"><div><div class="v num" data-live="dist">${fDist(R.dist)}</div><div class="l">${uDist()}</div></div><div><div class="v num">${fPace(R.kmh)}</div><div class="l">min${uPace()}</div></div><div><div class="v num" data-live="kcal">${kcalFor(S.run.elapsed, R.dist)}</div><div class="l">kcal</div></div></div>
+    ${runCtl()}`;
+}
+function segBar(R){ return `<div class="segbar" aria-hidden="true">${R.segs.map((s,n) => `<span class="${n<R.i?'done':n===R.i?'cur':''}" style="flex:${s.dur||600}"></span>`).join('')}</div>`; }
+function scrGlance(R){
+  const L = S.locked, p = S.run.paused;
+  return `<div class="gl">${runTop(R, true)}${lockNote()}${segBar(R)}
+    <div class="where">${R.seg.dur != null ? `Interval ${R.i+1} of ${R.segs.length}, ` : ''}${p ? 'Paused' : R.seg.name}</div>
+    <div class="left num" data-live="${R.seg.dur != null ? 'segLeft' : 'elapsed'}">${fDur(R.seg.dur != null ? R.segLeft : S.run.elapsed)}</div>
+    <div class="leftl">${R.seg.dur != null ? 'left in this interval' : 'elapsed'}</div>
+    <div class="hero" style="margin-top:14px">
+      <div class="ro"><span class="val num sp">${fSpeed(R.kmh)}</span><span class="unit">${uSpeed()}</span></div>
+      <div class="ro"><span class="val num gr">${fInc(R.inc)}</span><span class="unit">%</span></div></div>
+    <p class="upnext">${nextLine(R)}</p>
+    <div style="flex:1"></div>
+    <button class="pausebig" data-act="runPause">${ic(p ? 'play' : 'pause')}${p ? 'Resume' : 'Pause'}</button>
+    <div class="mini">
+      <button class="c s" data-act="rSpeed" data-arg="-1" aria-label="Decrease speed" data-lockable ${L?'disabled':''}>${ic('minus')}</button>
+      <button class="c s" data-act="rSpeed" data-arg="1" aria-label="Increase speed" data-lockable ${L?'disabled':''}>${ic('plus')}</button>
+      <button class="c" data-act="runSkip" aria-label="Skip interval" data-lockable ${L?'disabled':''}>${ic('skip')}</button>
+      <button class="c stop" data-act="runStop" aria-label="Stop workout" data-lockable ${L?'disabled':''}>${ic('stop')}</button>
+    </div></div>`;
+}
+function scrLand(R){
+  const L = S.locked;
+  return `<div class="land"><div class="lft">${ring(R, 170)}<p class="upnext" style="text-align:center;padding:10px 0 0;font-size:14px">${nextLine(R)}</p></div>
+    <div class="rgt"><div class="ltop"><button class="ib" data-act="back" aria-label="Minimize" data-lockable ${L?'disabled':''}>${ic('down')}</button><h1>${R.w.name}</h1>${segBar(R)}
+      <span class="num muted" style="font-size:14px"><span data-live="elapsed">${fDur(S.run.elapsed)}</span>${R.total ? ` / ${fDur(R.total)}` : ''}</span>${lockBtn()}</div>
+      <div class="tiles2" style="margin-top:4px">${targetTile('speed', R)}${targetTile('grade', R)}</div>
+      ${runCtl()}</div></div>`;
+}
+function scrSummary(){
+  const r = S.run || {wid:'rolling', elapsed:1802, adj:{}};
+  const w = getW(r.wid);
+  const R = S.run ? runInfo() : null;
+  const dur = S.run ? r.elapsed : 1802, m = R ? R.dist : 2607, early = R && R.total && r.elapsed < R.total - 2;
+  const avg = m / dur * 3.6, kc = kcalFor(dur, m);
+  const elev = flat(w).reduce((a,s) => a + Math.min(s.dur||0, dur) * s.kmh/3.6 * s.inc/100, 0) * (dur / (totalDur(flat(w)) || dur));
+  const sent = S.hcSent.run;
+  return `<div class="pad" style="padding-top:20px">
+    <div class="donehead"><span class="ck">${ic('check')}</span><div><div style="font-size:24px;font-weight:600;line-height:1.1">${w.name}</div><div class="muted">${early ? 'Ended early' : 'Completed'}, today at 7:42 AM</div></div></div>
+    <div class="tile"><div class="statgrid">
+      <div><div class="v num">${fDur(dur)}</div><div class="l">Time</div></div>
+      <div><div class="v num">${fDist(m)}</div><div class="l">Distance, ${uDist()}</div></div>
+      <div><div class="v num">${fPace(avg)}</div><div class="l">Avg pace, min${uPace()}</div></div>
+      <div><div class="v num sp">${fSpeed(avg)}</div><div class="l">Avg speed, ${uSpeed()}</div></div>
+      <div><div class="v num">${kc}</div><div class="l">Calories, kcal</div></div>
+      <div><div class="v num gr">${fElev(Math.max(0, elev)).split(' ')[0]}</div><div class="l">Climb, ${imp() ? 'ft' : 'm'}</div></div>
+    </div></div>
+    <div style="margin:18px 0 6px">${beltSvg(flat(w), {w:358, h:56, label:'Workout profile'})}</div>
+    <div style="display:flex;flex-direction:column;gap:10px;margin-top:22px">
+      <button class="btn btn-sec full" data-act="hc" data-arg="run" ${sent?'disabled':''}>${ic(sent ? 'check' : 'heart')}${sent ? 'Sent to Health Connect' : 'Send to Health Connect'}</button>
+      <button class="btn btn-sec full" data-act="again">${ic('play')}Run again</button>
+      <button class="btn btn-pri full" data-act="done">Done</button>
+    </div></div>`;
+}
+function scrLockscreen(){
+  const R = runInfo();
+  return `<div class="ls"><div class="clock num">7:24</div><div class="date">Tuesday, November 24</div>
+    <div class="notif" role="button" tabindex="0" data-go="run" aria-label="Open workout">
+      <div class="app">${ic('gauge')}FTMS Treadmill<span style="margin-left:auto">now</span></div>
+      <div class="t">${R.w.name}</div>
+      <div>${R.seg.dur != null ? `Interval ${R.i+1} of ${R.segs.length}, ` : ''}${R.seg.name}</div>
+      <div class="muted"><span class="num" data-live="${R.seg.dur != null ? 'segLeft' : 'elapsed'}">${fDur(R.seg.dur != null ? R.segLeft : S.run.elapsed)}</span> ${R.seg.dur != null ? 'left' : 'elapsed'}, <span class="num sp">${fSpeed(R.kmh)} ${uSpeed()}</span>, <span class="num gr">${fInc(R.inc)} %</span></div>
+      ${segBar(R)}
+      <div class="acts"><button class="btn btn-txt" data-act="runPause">${S.run.paused ? 'Resume' : 'Pause'}</button><button class="btn btn-txt" style="color:var(--stop)" data-act="runStop">Stop belt</button><button class="btn btn-txt" data-act="toast" data-arg="Disconnects from the treadmill.">Disconnect</button></div>
+    </div>
+    <p class="muted small" style="text-align:center;margin-top:18px">Tap the notification to open the workout.</p></div>`;
+}
+
+/* ---------- History ---------- */
+const TR = {weeks:{lab:['Oct 5','Oct 12','Oct 19','Oct 26','Nov 2','Nov 9','Nov 16','This week'], m:[8200,11900,5150,15800,10460,14300,16700,4950], s:[3720,5280,2400,7200,4800,6300,7560,3300]},
+            months:{lab:['Jun','Jul','Aug','Sep','Oct','Nov'], m:[31000,42500,38000,47200,51000,36400], s:[14400,19800,17400,21600,23400,17100]}};
+function trendChart(){
+  const d = TR[S.trendSpan], vals = S.trendMetric === 'dist' ? d.m.map(m => imp() ? m/MI : m/1000) : d.s.map(s => s/3600);
+  const max = Math.ceil(Math.max(...vals) / (S.trendMetric==='dist' ? 2 : 1)) * (S.trendMetric==='dist' ? 2 : 1);
+  const W0 = 326, H = 150, L = 28, B = 22, bw = (W0 - L) / vals.length;
+  let s = `<line class="axis" x1="${L}" y1="${H-B}" x2="${W0}" y2="${H-B}"/>`;
+  [0, max/2, max].forEach(v => { const y = H - B - v/max*(H-B-10); s += `<text x="${L-6}" y="${y+4}" text-anchor="end">${v % 1 ? v.toFixed(1) : v}</text>`; if (v) s += `<line x1="${L}" x2="${W0}" y1="${y}" y2="${y}" stroke="var(--line)" stroke-dasharray="2 4"/>`; });
+  vals.forEach((v, n) => { const bh = v/max*(H-B-10), x = L + n*bw + bw*.18; const cur = n === vals.length-1;
+    s += `<rect class="bar ${cur?'cur':''}" x="${x}" y="${H-B-bh}" width="${bw*.64}" height="${bh}" rx="3"><title>${d.lab[n]}: ${v.toFixed(1)}</title></rect>`;
+    if (n % (d.lab.length > 6 ? 2 : 1) === 1 || cur) s += `<text x="${x + bw*.32}" y="${H-6}" text-anchor="middle">${cur && d.lab.length > 6 ? 'Now' : d.lab[n]}</text>`; });
+  return `<svg class="chart" viewBox="0 0 ${W0} ${H}" width="100%" role="img" aria-label="${S.trendMetric==='dist'?'Distance':'Time'} by ${S.trendSpan==='weeks'?'week':'month'}">${s}</svg>
+    <div class="small muted">${S.trendMetric === 'dist' ? uDist() : 'hours'} per ${S.trendSpan === 'weeks' ? 'week' : 'month'}</div>`;
+}
+function scrHist(){
+  const goal = S.set.goal, done = 2, C = 2*Math.PI*26;
+  const rec = imp() ? [['Fastest mile','14:52','Nov 2'],['Fastest 3 miles','47:30','Oct 12']] : [['Fastest 1 km','9:14','Nov 2'],['Fastest 5 km','49:10','Oct 12']];
+  const list = SESS.filter(s => !S.deleted[s.id]);
+  let month = '', items = '';
+  list.forEach(s => { if (s.month !== month) { month = s.month; items += `<div class="h2">${month}</div>`; }
+    const nm = s.name || W[s.wid].name;
+    items += `<button class="sess" data-act="openS" data-arg="${s.id}"><div class="top"><span class="n">${nm}</span><span class="tag ${s.status==='Completed'?'':'solid'}">${s.status}</span></div>
+      <div class="muted small">${s.when}</div><div class="meta" style="margin-top:4px;color:var(--chalk)"><span class="num">${fDur(s.dur)}</span><span class="num">${fDist(s.m)} ${uDist()}</span><span class="num">${s.kcal} kcal</span></div></button>`; });
+  return topBar('History', {acts:gearBtn()}) + `<div class="pad">
+    <div class="tile"><div class="week">
+      <svg width="64" height="64" viewBox="0 0 64 64" role="img" aria-label="${done} of ${goal} workouts this week"><circle cx="32" cy="32" r="26" fill="none" stroke="var(--deck2)" stroke-width="8"/><circle cx="32" cy="32" r="26" fill="none" stroke="var(--chalk)" stroke-width="8" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C*(1-Math.min(1,done/goal))}" transform="rotate(-90 32 32)"/><text x="32" y="38" text-anchor="middle" style="font:600 18px 'Barlow Semi Condensed';fill:var(--chalk)">${done}/${goal}</text></svg>
+      <div class="grow"><div class="big">This week</div><div class="muted">${done} of ${goal} workouts</div><div class="num" style="margin-top:2px">${fDur(3302)} <span class="muted" style="font-family:Barlow;font-weight:400">and</span> ${fDist(4947)} ${uDist()}</div></div>
+      <span class="streak">${ic('flame')}4 weeks</span></div></div>
+    <div class="tile" style="margin-top:12px">
+      <div class="row" style="margin-bottom:10px;gap:6px">
+        <div class="seg grow" role="group" aria-label="Measure"><button data-act="tm" data-arg="dist" aria-pressed="${S.trendMetric==='dist'}">Distance</button><button data-act="tm" data-arg="time" aria-pressed="${S.trendMetric==='time'}">Time</button></div>
+        <div class="seg grow" role="group" aria-label="Period"><button data-act="ts" data-arg="weeks" aria-pressed="${S.trendSpan==='weeks'}">Weeks</button><button data-act="ts" data-arg="months" aria-pressed="${S.trendSpan==='months'}">Months</button></div></div>
+      ${trendChart()}</div>
+    <div class="h2">Records</div>
+    <div class="tile"><div class="rec">
+      <span>Longest</span><span class="v num">45:10</span><span class="muted small">Oct 12</span>
+      <span>Farthest</span><span class="v num">${fDist(5640)} ${uDist()}</span><span class="muted small">Nov 15</span>
+      ${rec.map(r => `<span>${r[0]}</span><span class="v num">${r[1]}</span><span class="muted small">${r[2]}</span>`).join('')}
+    </div></div>
+    ${items}
+  </div>`;
+}
+function sessionChart(w){
+  const segs = flat(w), total = totalDur(segs) || 1800, pts = [];
+  let t = 0; segs.forEach(s => { for (let k = 0; k < s.dur; k += 20) { pts.push({t: t+k, k: s.kmh + Math.sin((t+k)/37)*.08, i: s.inc}); } t += s.dur; });
+  const W0 = 326, H = 160, L = 26, Rr = 300, T = 8, B = 22;
+  const maxS = Math.ceil(Math.max(...pts.map(p => sp(p.k))) + .5), maxI = Math.max(4, Math.ceil(Math.max(...pts.map(p => p.i)) / 2) * 2 + 2);
+  const X = tt => L + tt/total*(Rr-L), YS = v => H-B - v/maxS*(H-B-T), YI = v => H-B - v/maxI*(H-B-T);
+  let area = `M${X(0)} ${H-B}`; pts.forEach(p => area += `L${X(p.t).toFixed(1)} ${YI(p.i).toFixed(1)}`); area += `L${X(total)} ${YI(pts[pts.length-1].i)}L${X(total)} ${H-B}Z`;
+  const line = pts.map((p,n) => `${n?'L':'M'}${X(p.t).toFixed(1)} ${YS(sp(p.k)).toFixed(1)}`).join('');
+  let s = `<path d="${area}" fill="var(--grade)" opacity=".35"/><path d="${line}" fill="none" stroke="var(--speed)" stroke-width="2.2" stroke-linejoin="round"/><line class="axis" x1="${L}" x2="${Rr}" y1="${H-B}" y2="${H-B}"/>`;
+  [0, maxS].forEach(v => s += `<text x="${L-5}" y="${YS(v)+4}" text-anchor="end" style="fill:var(--speed)">${v}</text>`);
+  [0, maxI].forEach(v => s += `<text x="${Rr+5}" y="${YI(v)+4}" style="fill:var(--grade)">${v}</text>`);
+  for (let m = 0; m <= total/60; m += 10) s += `<text x="${X(m*60)}" y="${H-5}" text-anchor="middle">${m}</text>`;
+  return `<svg class="chart" viewBox="0 0 ${W0} ${H}" width="100%" role="img" aria-label="Speed and incline over time">${s}</svg>
+    <div class="row small" style="justify-content:space-between"><span class="sp">${uSpeed()}</span><span class="muted">minutes</span><span class="gr">%</span></div>`;
+}
+function splits(m, dur){
+  const len = imp() ? MI : 1000, n = Math.floor(m/len), rem = m - n*len, base = dur / m, f = [1.04, .98, 1.01, .97, 1.02, .99];
+  let out = '';
+  for (let k = 0; k < n; k++) { const t = len * base * f[k % f.length]; out += `<span>${imp()?'Mile':'Kilometer'} ${k+1}</span><span class="num">${fDur(t)}</span><span class="num sp">${fSpeed(len/t*3.6)} ${uSpeed()}</span>`; }
+  if (rem > 20) { const t = rem*base; out += `<span>${imp()?'Mile':'Kilometer'} ${n+1} <span class="muted">(${(rem/len).toFixed(2)})</span></span><span class="num">${fDur(t)}</span><span class="num sp">${fSpeed(rem/t*3.6)} ${uSpeed()}</span>`; }
+  return out;
+}
+function scrSession(){
+  const s = SESS.find(x => x.id === S.sessionId) || SESS[1];
+  const w = s.wid === 'free' ? {name:'Just run', blocks:[{name:'Just run', dur:s.dur, kmh:s.m/s.dur*3.6, inc:1}]} : W[s.wid];
+  const avg = s.m / s.dur * 3.6, sent = S.hcSent[s.id];
+  return topBar('', {back:true, acts:`<button class="ib" data-act="sheet" data-arg="export" aria-label="Export or share">${ic('share')}</button><button class="ib" data-act="delS" aria-label="Delete workout">${ic('trash')}</button>`}) + `<div class="pad">
+    <h2 style="font-size:28px;line-height:1.1;margin:0 0 4px;font-weight:600">${s.name || w.name}</h2>
+    <div class="row muted" style="margin-bottom:16px">${s.when}<span class="tag ${s.status==='Completed'?'':'solid'}" style="margin-left:6px">${s.status}</span></div>
+    <div class="tile"><div class="statgrid">
+      <div><div class="v num">${fDur(s.dur)}</div><div class="l">Time</div></div>
+      <div><div class="v num">${fDist(s.m)}</div><div class="l">Distance, ${uDist()}</div></div>
+      <div><div class="v num">${fPace(avg)}</div><div class="l">Avg pace, min${uPace()}</div></div>
+      <div><div class="v num sp">${fSpeed(avg)}</div><div class="l">Avg speed, ${uSpeed()}</div></div>
+      <div><div class="v num">${s.kcal}</div><div class="l">Calories, kcal</div></div>
+      <div><div class="v num gr">${fElev(s.elev).split(' ')[0]}</div><div class="l">Climb, ${imp()?'ft':'m'}</div></div></div></div>
+    <div class="h2">Speed and incline</div>
+    ${sessionChart(w)}
+    <div class="h2">Splits</div>
+    <div class="splits">${splits(s.m, s.dur)}</div>
+    <div class="row" style="margin-top:20px">
+      ${s.wid !== 'free' ? `<button class="btn btn-sec grow" data-act="runAgainS" data-arg="${s.wid}">${ic('play')}Run again</button>` : ''}
+      <button class="btn btn-sec grow" data-act="hc" data-arg="${s.id}" ${sent?'disabled':''}>${ic(sent?'check':'heart')}${sent ? 'Sent' : 'Health Connect'}</button></div>
+    ${s.wid === 'rolling' ? `<div class="h2">Intervals</div>
+      <div class="segrow"><span class="n">Warmup</span><span class="d num">5:00</span><span class="s num sp">${fSpeed(3.22)} ${uSpeed()}</span><span class="g num gr">0 %</span></div>
+      <div class="segrow"><span class="n">Hill 1</span><span class="d num">2:00</span><span class="s num sp">${fSpeed(5.15)} ${uSpeed()}</span><span class="g num gr">6 %</span></div>
+      <div class="segrow"><span class="n">Flat 1 <span class="tag">Adjusted</span></span><span class="d num">2:00</span><span class="s num sp">${fSpeed(5.8)} ${uSpeed()}</span><span class="g num gr">1 %</span></div>
+      <div class="segrow"><span class="n muted">8 more</span><span class="d"></span><span class="s"></span><span class="g"></span></div>` : ''}
+  </div>`;
+}
+function sheetExport(){
+  const s = SESS.find(x => x.id === S.sessionId) || SESS[1], nm = (s.name || W[s.wid].name);
+  return `<div class="sheet" role="dialog" aria-label="Export or share"><div class="grab"></div><h2>Export or share</h2><p class="muted" style="margin:0 0 8px">${nm}, ${s.when}</p>
+    <div class="menu">
+      <button data-act="exp" data-arg="${nm}.tcx">${ic('share')}<span class="grow">Export as TCX<div class="small muted">For Strava, Garmin Connect and most apps</div></span></button>
+      <button data-act="exp" data-arg="${nm}.fit">${ic('share')}<span class="grow">Export as FIT<div class="small muted">For Garmin and Zwift</div></span></button>
+      <button data-act="exp" data-arg="${nm}.csv">${ic('share')}<span class="grow">Export as CSV<div class="small muted">Samples in ${imp() ? 'mph and miles' : 'km/h and kilometers'}, for spreadsheets</div></span></button>
+      <button data-act="exp" data-arg="img">${ic('profile')}<span class="grow">Share summary image</span></button>
+    </div></div>`;
+}
+
+/* ---------- Settings ---------- */
+const PRESETS = [['deck','Deck','conic-gradient(var(--speed) 0 50%, var(--grade) 0)'],['wall','Wallpaper','conic-gradient(#7aa2ff,#9be7c4,#ffd27a,#ff9b9b,#7aa2ff)'],
+  ['ocean','Ocean','conic-gradient(#1565C0 0 50%,#00838F 0)'],['forest','Forest','conic-gradient(#2E7D32 0 50%,#9E9D24 0)'],['sunset','Sunset','conic-gradient(#EF6C00 0 50%,#D81B60 0)'],
+  ['grape','Grape','conic-gradient(#6A1B9A 0 50%,#FFA000 0)'],['graphite','Graphite','conic-gradient(#455A64 0 50%,#00ACC1 0)'],['cherry','Cherry','conic-gradient(#C62828 0 50%,#FFB300 0)']];
+function sw(key, label, sub){
+  const on = S.set[key];
+  return `<button class="srow" role="switch" aria-checked="${on}" data-act="set" data-arg="${key}"><span class="tx">${label}${sub ? `<div class="sub">${sub}</div>` : ''}</span><span class="sw2"></span></button>`;
+}
+function scrSettings(){
+  return topBar('Settings', {back:true}) + `<div class="pad" style="padding-top:0">
+    <section class="sgroup"><h2>Treadmill</h2><div class="card">
+      <div class="srow"><span class="dot ${S.conn==='on'?'':'off'}"></span><span class="tx"><b style="font-weight:600">NordicTrack T6.5</b><div class="sub">${S.conn==='on' ? 'Connected' : 'Saved, not connected'}</div></span></div>
+      <div class="srow"><span class="tx"><span class="sub">Reported range</span><div class="num"><span class="sp">${fSpeed(RANGE.min)} to ${fSpeed(RANGE.max)} ${uSpeed()}</span>&nbsp;&nbsp;<span class="gr">0 to ${RANGE.incMax} %</span></div></span></div>
+      ${sw('autoRe', 'Reconnect automatically', 'When the app opens and after a dropped connection')}
+      <button class="srow" data-act="toast" data-arg="Forgot NordicTrack T6.5. Undo"><span class="tx" style="color:var(--stop);font-weight:600">Forget this treadmill</span></button>
+    </div></section>
+    <section class="sgroup"><h2>Units</h2><div class="seg" role="group" aria-label="Units"><button data-act="units" data-arg="imp" aria-pressed="${imp()}">Miles</button><button data-act="units" data-arg="met" aria-pressed="${!imp()}">Kilometers</button></div></section>
+    <section class="sgroup"><h2>Appearance</h2>
+      <div class="seg" role="group" aria-label="Theme">${[['system','System'],['light','Light'],['dark','Dark']].map(([k,l]) => `<button data-act="mode" data-arg="${k}" aria-pressed="${S.set.mode===k}">${l}</button>`).join('')}</div>
+      <div class="swatches" role="group" aria-label="Colors">${PRESETS.map(([k,l,bg]) => `<button class="swb" data-act="preset" data-arg="${k}" aria-pressed="${S.set.preset===k}"><span class="c" style="background:${bg}"></span>${l}</button>`).join('')}</div>
+    </section>
+    <section class="sgroup"><h2>Shortcuts</h2><div class="card">
+      <div class="srow"><span class="tx sp" style="flex:none;width:64px">Speed</span><span class="mchips num grow">${speedChips().map(v => `<span>${v}</span>`).join('')}</span><button class="btn btn-txt" data-act="toast" data-arg="Opens the shortcut editor.">Edit</button></div>
+      <div class="srow"><span class="tx gr" style="flex:none;width:64px">Incline</span><span class="mchips num grow">${incChips.map(v => `<span>${v}</span>`).join('')}</span><button class="btn btn-txt" data-act="toast" data-arg="Opens the shortcut editor.">Edit</button></div>
+    </div><p class="small muted" style="margin:6px 4px 0">Speed shortcuts are kept separately for ${imp() ? 'mph' : 'km/h'}.</p></section>
+    <section class="sgroup"><h2>Cues</h2><div class="card">${sw('beeps','Beeps','Before each interval changes')}${sw('voice','Voice announcements','Speaks the next interval and targets')}${sw('vib','Vibration')}</div></section>
+    <section class="sgroup"><h2>Workouts</h2><div class="card">
+      <button class="srow" data-act="toast" data-arg="Opens warmup and cooldown defaults."><span class="tx">Warmup and cooldown<div class="sub">5:00 each at <span class="sp">${fSpeed(3.22)} ${uSpeed()}</span></div></span>${ic('right')}</button>
+      <div class="srow"><span class="tx">Weekly goal</span><button class="stp n" style="width:44px;height:44px" data-act="wgoal" data-arg="-1" aria-label="Fewer workouts">${ic('minus')}</button><span class="num" style="width:96px;text-align:center;font-size:18px">${S.set.goal} workouts</span><button class="stp n" style="width:44px;height:44px" data-act="wgoal" data-arg="1" aria-label="More workouts">${ic('plus')}</button></div>
+    </div></section>
+    <section class="sgroup"><h2>Health Connect</h2><div class="card">${sw('hc','Send workouts automatically','After each workout finishes')}</div></section>
+    <section class="sgroup"><h2>Backup</h2><div class="card"><div class="srow"><span class="tx">History and workouts<div class="sub">One file you can keep or move to a new phone</div></span></div>
+      <div class="srow"><button class="btn btn-sec grow" data-act="toast" data-arg="Saved FTMS backup 2026-11-24.json.">Back up</button><button class="btn btn-sec grow" data-act="toast" data-arg="Opens the file picker to choose a backup.">Restore</button></div></div></section>
+  </div>`;
+}
+
+/* ================= render ================= */
+const RENDER = {perm:scrPerm, disc:scrDisc, conn:scrConn, lib:scrLib, detail:scrDetail, editor:scrEditor, run:scrRun, summary:scrSummary,
+  lockscreen:scrLockscreen, hist:scrHist, session:scrSession, settings:scrSettings};
+const phone = document.getElementById('phone');
+let lastScreen = null;
+
+function indexId(){
+  if (S.screen === 'run') return S.orient === 'landscape' ? 'land' : S.locked ? 'locked' : S.glance ? 'glance' : 'run';
+  if (S.sheet === 'picker') return 'picker';
+  if (S.sheet === 'justrun') return 'justrun';
+  return S.screen;
+}
+function statusBar(){
+  let chip = '';
+  if (S.run && !S.run.done) { const R = runInfo();
+    chip = `<button class="chip-run num" data-go="run" aria-label="Open running workout">${ic('gauge')}<span data-live="${R.seg.dur != null ? 'segLeft' : 'elapsed'}">${fDur(R.seg.dur != null ? R.segLeft : S.run.elapsed)}</span></button>`; }
+  return `<div class="sbar"><span class="num" style="display:flex;align-items:center">7:24${chip}</span><span class="r">${ic('wifi')}${ic('batt')}</span></div>`;
+}
+function nowRunning(){
+  if (!S.run || !TOP[S.screen]) return '';
+  if (S.run.done) return `<button class="nr" data-go="summary"><span class="beltmini">${beltSvg(flat(getW(S.run.wid)), {w:64,h:24})}</span><span class="grow"><div class="t">${getW(S.run.wid).name}</div><div class="d">Finished. See your summary.</div></span>${ic('check')}<span style="width:12px"></span></button>`;
+  const R = runInfo(), p = S.run.paused;
+  const det = p ? 'Paused' : `${R.seg.name}, <span class="num" data-live="${R.seg.dur != null ? 'segLeft' : 'elapsed'}">${fDur(R.seg.dur != null ? R.segLeft : S.run.elapsed)}</span> ${R.seg.dur != null ? 'left' : ''}, <span class="num">${fSpeed(R.kmh)} ${uSpeed()}</span>`;
+  return `<div style="position:relative;flex:none"><button class="nr" data-go="run" aria-label="Open ${R.w.name}">
+      <span class="prog" data-live="nrprog" style="width:${R.total ? S.run.elapsed / R.total * 100 : 0}%"></span>
+      <span class="beltmini">${beltSvg(R.segs, {w:64,h:24})}</span><span class="grow"><div class="t">${R.w.name}</div><div class="d">${det}</div></span><span style="width:48px"></span></button>
+      <button class="ib" style="position:absolute;right:6px;top:50%;transform:translateY(-50%)" data-act="runPause" aria-label="${p?'Resume':'Pause'}">${ic(p?'play':'pause')}</button></div>`;
+}
+function navBar(){
+  const cur = TOP[S.screen]; if (!cur) return '';
+  const tabs = [['tread','Treadmill','gauge'],['work','Workouts','profile'],['hist','History','history']];
+  return `<nav class="nav" aria-label="Tabs">${tabs.map(([k,l,i]) => `<button data-tab="${k}" ${cur===k?'aria-current="page"':''}><span class="pill">${ic(i)}</span>${l}</button>`).join('')}</nav>`;
+}
+function render(){
+  const prevScr = phone.querySelector('.scr'), keep = prevScr && lastScreen === S.screen ? prevScr.scrollTop : 0;
+  const fk = focusKey(document.activeElement);
+  const changed = lastScreen !== S.screen;
+  phone.classList.toggle('is-land', S.orient === 'landscape' && S.screen === 'run');
+  let body = RENDER[S.screen]();
+  let sheet = '';
+  if (S.sheet) sheet = `<div class="scrim" data-act="closeSheet"></div>` + ({picker:sheetPicker, justrun:sheetJustRun, export:sheetExport}[S.sheet])();
+  const toast = S.toast ? `<div class="toast" role="status" style="bottom:${TOP[S.screen] ? 96 : 20}px"><span class="grow">${S.toast.text}</span>${S.toast.undo ? `<button class="btn btn-txt" data-act="undo">Undo</button>` : ''}</div>` : '';
+  phone.innerHTML = statusBar() + `<div class="scr ${changed ? 'in' : ''}" ${S.locked ? 'data-locked' : ''}>${body}</div>` + nowRunning() + navBar() + sheet + toast;
+  const scr = phone.querySelector('.scr'); if (!changed) scr.scrollTop = keep;
+  lastScreen = S.screen;
+  if (fk) { const el = [...phone.querySelectorAll('button,[tabindex],input')].find(e => focusKey(e) === fk); if (el) el.focus({preventScroll:true}); }
+  renderChrome();
+  if (S.screen === 'lib') { const q = document.getElementById('q'); q && q.addEventListener('input', ev => { S.query = ev.target.value; document.getElementById('wlist').innerHTML = wList(Object.keys(W).filter(id => S.libTab === 'mine' ? W[id].mine : W[id].preset), S.query.trim().toLowerCase()); }); }
+}
+function focusKey(el){ if (!el || !phone.contains(el)) return null; return el.id || [el.dataset.act, el.dataset.arg, el.dataset.go, el.dataset.tab].join('|'); }
+function renderChrome(){
+  const id = indexId();
+  document.getElementById('ixlist').innerHTML = GROUPS.map(([g, items]) => `<h2>${g}</h2><ul>${items.map(([k,l]) => `<li><button class="ix" data-ix="${k}" aria-current="${k===id}">${l}</button></li>`).join('')}</ul>`).join('');
+  const n = NOTES[id];
+  document.getElementById('notes').innerHTML = n ? `<h2>${n[0]}</h2><ul>${n[2].map(x => `<li>${x}</li>`).join('')}</ul><p class="phase">Improvement plan: ${n[1]}</p>
+    <div class="legend"><b>Color key.</b> <span class="sw" style="background:var(--speed)"></span>Speed &nbsp; <span class="sw" style="background:var(--grade)"></span>Incline &nbsp; <span class="sw" style="background:var(--stop)"></span>Stop and delete only</div>` : '';
+  document.querySelectorAll('[data-units]').forEach(b => b.setAttribute('aria-pressed', b.dataset.units === S.units));
+  document.querySelectorAll('[data-themebtn]').forEach(b => b.setAttribute('aria-pressed', b.dataset.themebtn === S.theme));
+  document.querySelectorAll('[data-orient]').forEach(b => b.setAttribute('aria-pressed', b.dataset.orient === (S.screen === 'run' ? S.orient : 'portrait')));
+  document.getElementById('landbtn').disabled = S.screen !== 'run';
+  document.getElementById('landbtn').title = S.screen !== 'run' ? 'Landscape is designed for the run screen' : '';
+  document.documentElement.dataset.theme = S.theme;
+  document.getElementById('page').classList.toggle('island', S.orient === 'landscape' && S.screen === 'run');
+}
+
+/* ================= navigation ================= */
+function go(id, push = true){
+  if (id === 'tread') id = S.conn === 'perm' ? 'perm' : S.conn === 'on' ? 'conn' : 'disc';
+  if (id === 'run' && (!S.run || S.run.done)) ensureRun();
+  if (push && id !== S.screen) S.stack.push(S.screen);
+  if (id !== 'run') S.orient = 'portrait';
+  S.screen = id; S.sheet = null; S.toast = null;
+  render();
+}
+function back(){ const p = S.stack.pop(); if (p) { S.screen = p; S.sheet = null; S.toast = null; if (p !== 'run') S.orient = 'portrait'; render(); } else go('tread', false); }
+function selectTab(t){ S.stack = []; go(t === 'work' ? 'lib' : t === 'hist' ? 'hist' : 'tread', false); }
+let toastTimer;
+function toast(text, undo){ S.toast = {text, undo}; render(); clearTimeout(toastTimer); toastTimer = setTimeout(() => { S.toast = null; render(); }, undo ? 5000 : 3200); }
+
+function fromIndex(k){
+  S.stack = []; S.sheet = null; S.toast = null; S.statusOpen = false; S.connecting = false;
+  const runSet = (g, l, o) => { ensureRun(); S.glance = g; S.locked = l; S.stack = ['detail']; S.screen = 'run'; S.orient = o; render(); };
+  switch (k) {
+    case 'perm': S.conn = 'perm'; return go('perm', false);
+    case 'disc': S.conn = 'off'; return go('disc', false);
+    case 'picker': S.conn = 'off'; go('disc', false); S.sheet = 'picker'; return render();
+    case 'conn': S.conn = 'on'; return go('conn', false);
+    case 'justrun': S.conn = 'on'; if (S.run) S.run = null; go('conn', false); S.sheet = 'justrun'; return render();
+    case 'lib': return go('lib', false);
+    case 'detail': S.detailId = 'rolling'; S.stack = ['lib']; S.screen = 'detail'; return render();
+    case 'editor': S.stack = ['lib','detail']; S.screen = 'editor'; return render();
+    case 'run': return runSet(false, false, 'portrait');
+    case 'glance': return runSet(true, false, 'portrait');
+    case 'locked': return runSet(true, true, 'portrait');
+    case 'land': return runSet(false, false, 'landscape');
+    case 'lockscreen': ensureRun(); S.locked = false; return go('lockscreen', false);
+    case 'summary': if (!S.run) startRun('rolling', 1802); S.run.elapsed = Math.max(S.run.elapsed, totalDur(flat(getW(S.run.wid))) || S.run.elapsed); S.run.done = true; return go('summary', false);
+    case 'hist': return go('hist', false);
+    case 'session': S.sessionId = 's1'; S.stack = ['hist']; S.screen = 'session'; return render();
+    case 'settings': S.stack = ['conn']; S.screen = 'settings'; return render();
+  }
+}
+
+/* ================= actions ================= */
+function stepSpeed(k, d){ return clampK(fromSp(Math.round((sp(k) + d * .1) * 10) / 10)); }
+function setActualSoon(){ clearTimeout(setActualSoon.t); setActualSoon.t = setTimeout(() => { S.actual = {...S.target}; S.beltPaused = false; if (S.screen === 'conn') render(); }, 700); }
+function runAdj(field, val){ const R = runInfo(); const cur = S.run.adj[R.i] || {kmh:R.kmh, inc:R.inc}; cur[field] = val; S.run.adj[R.i] = cur; render(); }
+const ACT = {
+  back, closeSheet(){ S.sheet = null; render(); },
+  sheet(a){ S.sheet = a; render(); },
+  toast(a){ toast(a); },
+  grant(){ S.conn = 'off'; go('disc', false); },
+  connect(){ S.connecting = true; render(); setTimeout(() => { S.connecting = false; S.conn = 'on'; if (S.screen === 'disc') go('conn', false); }, 1300); },
+  pick(){ S.sheet = null; S.connecting = true; S.conn = 'off'; S.screen = 'disc'; render(); setTimeout(() => { S.connecting = false; S.conn = 'on'; go('conn', false); }, 1300); },
+  notif(a){ S.notifAsk = false; a === '1' ? toast('Notifications allowed') : render(); },
+  statusToggle(){ S.statusOpen = !S.statusOpen; render(); },
+  disconnect(){ S.conn = 'off'; S.statusOpen = false; go('disc', false); },
+  tSpeed(a){ S.target.kmh = stepSpeed(S.target.kmh, +a); render(); setActualSoon(); },
+  tSpeedSet(a){ S.target.kmh = clampK(fromSp(+a)); render(); setActualSoon(); },
+  tInc(a){ S.target.inc = Math.min(12, Math.max(0, S.target.inc + +a * .5)); render(); setActualSoon(); },
+  tIncSet(a){ S.target.inc = +a; render(); setActualSoon(); },
+  beltPause(){ S.beltPaused = !S.beltPaused; if (!S.beltPaused) S.actual = {...S.target}; render(); },
+  beltStop(){ S.beltPaused = true; S.actual.kmh = 0; toast('Belt stopped'); },
+  goal(a){ S.goal = a; render(); },
+  goalT(a){ S.goalSec = Math.max(300, S.goalSec + +a * 300); render(); },
+  goalD(a){ const step = imp() ? MI * .25 : 500; S.goalM = Math.max(step, S.goalM + +a * step); render(); },
+  startFree(){ startRun('free', 0); S.sheet = null; S.glance = false; go('run'); },
+  libTab(a){ S.libTab = a; render(); },
+  sort(){ S.sort = {Recent:'Name', Name:'Duration', Duration:'Recent'}[S.sort]; render(); },
+  clearq(){ S.query = ''; render(); },
+  fav(a){ S.favs[a] = !S.favs[a]; render(); },
+  open(a){ S.detailId = a; go('detail'); },
+  startW(){ startRun(S.detailId, S.detailId === 'rolling' ? 558 : 0); S.glance = false; go('run'); },
+  edEnds(a){ S.edEnds = a; render(); },
+  edT(a){ S.edDur = Math.max(15, S.edDur + +a * 15); render(); },
+  edD(a){ const step = imp() ? MI * .05 : 100; S.edDistM = Math.max(step, Math.round((S.edDistM + +a * step) / step) * step); render(); },
+  edS(a){ S.edKmh = stepSpeed(S.edKmh, +a); render(); },
+  edI(a){ S.edInc = Math.min(12, Math.max(0, S.edInc + +a)); render(); },
+  save(){ back(); toast('Workout saved'); },
+  glance(){ S.glance = !S.glance; render(); },
+  lock(){ if (!S.locked) { S.locked = true; render(); } },
+  runPause(){ S.run.paused = !S.run.paused; render(); },
+  runStop(){ S.run.done = true; S.locked = false; S.orient = 'portrait'; S.stack = []; go('summary', false); },
+  runSkip(){ const R = runInfo(); if (R.seg.dur == null || !R.next) return ACT.runStop(); S.run.elapsed = S.run.elapsed + R.segLeft; render(); },
+  rSpeed(a){ runAdj('kmh', stepSpeed(runInfo().kmh, +a)); },
+  rSpeedSet(a){ runAdj('kmh', clampK(fromSp(+a))); },
+  rInc(a){ runAdj('inc', Math.min(12, Math.max(0, runInfo().inc + +a * .5))); },
+  rIncSet(a){ runAdj('inc', +a); },
+  hc(a){ S.hcSent[a] = true; toast('Sent to Health Connect'); },
+  again(){ const id = S.run ? S.run.wid : 'rolling'; startRun(id, 0); S.stack = []; go('run', false); },
+  runAgainS(a){ startRun(a, 0); go('run'); },
+  done(){ S.run = null; S.stack = []; go('tread', false); },
+  openS(a){ S.sessionId = a; go('session'); },
+  delS(){ const id = S.sessionId; S.deleted[id] = true; S.stack = []; S.screen = 'hist'; S.toast = {text:'Workout deleted', undo:id}; render(); clearTimeout(toastTimer); toastTimer = setTimeout(() => { S.toast = null; render(); }, 5000); },
+  undo(){ if (S.toast && S.toast.undo) delete S.deleted[S.toast.undo]; S.toast = null; render(); },
+  exp(a){ S.sheet = null; toast(a === 'img' ? 'Opens the Android share sheet with a summary image.' : `Saved ${a}`); },
+  tm(a){ S.trendMetric = a; render(); }, ts(a){ S.trendSpan = a; render(); },
+  units(a){ S.units = a; render(); },
+  mode(a){ S.set.mode = a; S.theme = a === 'system' ? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark') : a; render(); },
+  preset(a){ S.set.preset = a; render(); },
+  set(a){ S.set[a] = !S.set[a]; render(); },
+  wgoal(a){ S.set.goal = Math.min(14, Math.max(1, S.set.goal + +a)); render(); },
+};
+
+/* ================= events ================= */
+document.addEventListener('click', e => {
+  const ix = e.target.closest('[data-ix]'); if (ix) return fromIndex(ix.dataset.ix);
+  const u = e.target.closest('[data-units]'); if (u) { S.units = u.dataset.units; return render(); }
+  const th = e.target.closest('[data-themebtn]'); if (th) { S.theme = th.dataset.themebtn; S.set.mode = S.theme; return render(); }
+  const o = e.target.closest('[data-orient]'); if (o) { if (S.screen === 'run') { S.orient = o.dataset.orient; render(); } return; }
+  if (!phone.contains(e.target)) return;
+  const t = e.target.closest('[data-act],[data-go],[data-tab]'); if (!t || t.disabled) return;
+  if (t.dataset.tab) return selectTab(t.dataset.tab);
+  if (t.dataset.go) return go(t.dataset.go);
+  const fn = ACT[t.dataset.act]; if (fn) { e.stopPropagation(); fn(t.dataset.arg); }
+});
+document.addEventListener('keydown', e => {
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[role=button][tabindex]') && !e.repeat) { e.preventDefault(); e.target.click(); }
+  if (e.key === 'Escape' && S.sheet) { S.sheet = null; render(); }
+});
+/* hold to unlock */
+let holdT = null;
+function holdStart(e){ const b = e.target.closest && e.target.closest('#lockbtn'); if (!b || !S.locked) return; if (e.type === 'keydown' && (e.repeat || !(e.key === 'Enter' || e.key === ' '))) return;
+  e.preventDefault(); b.classList.add('holding'); holdT = setTimeout(() => { S.locked = false; holdT = null; render(); toast('Controls unlocked'); }, 1000); }
+function holdEnd(){ if (holdT) { clearTimeout(holdT); holdT = null; const b = document.getElementById('lockbtn'); b && b.classList.remove('holding'); } }
+phone.addEventListener('pointerdown', holdStart); phone.addEventListener('keydown', holdStart);
+['pointerup','pointerleave','pointercancel','keyup'].forEach(ev => phone.addEventListener(ev, holdEnd));
+
+/* ================= clock ================= */
+setInterval(() => {
+  if (!S.run || S.run.paused || S.run.done) return;
+  S.run.elapsed++;
+  const R = runInfo();
+  if (R.total != null && S.run.elapsed >= R.total) { S.run.done = true; S.locked = false; if (S.screen === 'run' || S.screen === 'lockscreen') { S.orient = 'portrait'; S.stack = []; go('summary', false); } else render(); return; }
+  if (R.i !== S.lastSeg) { const first = S.lastSeg === -1; S.lastSeg = R.i; if (!first) { render(); return; } }
+  const vals = {segLeft: R.segLeft != null ? fDur(R.segLeft) : '', elapsed: fDur(S.run.elapsed), remaining: R.remaining != null ? fDur(R.remaining) : '', dist: fDist(R.dist), kcal: kcalFor(S.run.elapsed, R.dist)};
+  phone.querySelectorAll('[data-live]').forEach(el => {
+    const k = el.dataset.live;
+    if (k === 'ring') { const C = +el.dataset.c; el.setAttribute('stroke-dashoffset', C * (1 - (R.seg.dur ? R.prog : 0))); }
+    else if (k === 'nrprog') el.style.width = (R.total ? S.run.elapsed / R.total * 100 : 0) + '%';
+    else if (k in vals) el.textContent = vals[k];
+  });
+  const tr = document.getElementById('btrack'); if (tr) tr.style.transform = `translateX(${110 - S.run.elapsed * PPS}px)`;
+  const dr = document.getElementById('bdoneR'); if (dr) dr.setAttribute('width', S.run.elapsed * PPS);
+}, 1000);
+
+render();
+</script>
+</body>
+</html>
