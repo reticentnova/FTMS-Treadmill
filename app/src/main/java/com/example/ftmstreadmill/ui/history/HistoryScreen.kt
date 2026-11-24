@@ -52,6 +52,19 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.ftmstreadmill.R
+import com.example.ftmstreadmill.ui.theme.Numerals
+import com.example.ftmstreadmill.ui.common.ProgressRing
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.material.icons.outlined.LocalFireDepartment
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.Surface
+import androidx.compose.foundation.Canvas
 import com.example.ftmstreadmill.ui.common.MetricValue
 import com.example.ftmstreadmill.ui.common.SettingsAction
 import com.example.ftmstreadmill.ui.common.Badge
@@ -98,6 +111,8 @@ fun HistoryScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 item(key = "week") { WeekCard(state) }
+                item(key = "trends") { TrendsCard(state) }
+                item(key = "records") { RecordsCard(state) }
                 state.months.forEach { (month, sessions) ->
                     item(key = "m$month") {
                         Text(
@@ -117,18 +132,149 @@ fun HistoryScreen(
 @Composable
 private fun WeekCard(state: HistoryUiState) {
     val week = state.thisWeek
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer), modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(stringResource(R.string.this_week), style = MaterialTheme.typography.titleMedium)
-            Row(Modifier.fillMaxWidth()) {
-                MetricValue(stringResource(R.string.workouts_label), week.sessions.toString(), "", Modifier.weight(1f))
-                MetricValue(stringResource(R.string.metric_time), WorkoutFormat.approxDuration(week.activeSec), "", Modifier.weight(1f))
-                MetricValue(
-                    stringResource(R.string.metric_distance),
-                    Units.formatDistance(week.distanceMeters, state.imperial),
-                    distanceUnitLabel(state.imperial),
-                    Modifier.weight(1f),
+    val goal = state.weeklyGoal
+    val imperial = state.imperial
+    Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            val ringLabel = stringResource(R.string.week_goal_progress, week.sessions, goal)
+            Box(Modifier.size(64.dp).semantics { contentDescription = ringLabel }, contentAlignment = Alignment.Center) {
+                ProgressRing(1f - (week.sessions.toFloat() / goal).coerceIn(0f, 1f), Modifier.fillMaxSize(), strokeWidth = 8f)
+                Text("${week.sessions}/$goal", style = Numerals.body)
+            }
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.this_week), style = MaterialTheme.typography.titleMedium)
+                Text(ringLabel, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    stringResource(
+                        R.string.week_totals,
+                        Units.formatDuration(week.activeSec),
+                        Units.formatDistance(week.distanceMeters, imperial),
+                        distanceUnitLabel(imperial),
+                    ),
+                    style = Numerals.body,
                 )
+            }
+            if (state.streakWeeks > 0) {
+                Row(Modifier.align(Alignment.Top), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Outlined.LocalFireDepartment, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Text(
+                        stringResource(R.string.streak_weeks, state.streakWeeks),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Bars per week or month, distance or time; the current period is the solid bar. */
+@Composable
+private fun TrendsCard(state: HistoryUiState) {
+    var byTime by rememberSaveable { mutableStateOf(false) }
+    var byMonth by rememberSaveable { mutableStateOf(false) }
+    val imperial = state.imperial
+    val periods = if (byMonth) state.monthTotals else state.weeks
+    val values = periods.map { if (byTime) it.activeSec / 3600.0 else it.distanceMeters / if (imperial) 1609.344 else 1000.0 }
+    val max = (values.maxOrNull() ?: 0.0).let { if (it <= 0.0) 1.0 else kotlin.math.ceil(it) }
+    val bar = MaterialTheme.colorScheme.surfaceContainerHighest
+    val current = MaterialTheme.colorScheme.onSurface
+    val grid = MaterialTheme.colorScheme.outlineVariant
+    val labelFormat = remember(byMonth) { DateTimeFormatter.ofPattern(if (byMonth) "MMM" else "MMM d") }
+    val unit = if (byTime) stringResource(R.string.hours) else distanceUnitLabel(imperial)
+    val description = stringResource(
+        R.string.trends_description,
+        stringResource(if (byTime) R.string.metric_time else R.string.metric_distance),
+        stringResource(if (byMonth) R.string.months else R.string.weeks),
+    )
+    Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(stringResource(R.string.trends), style = MaterialTheme.typography.titleMedium)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Toggle(stringResource(R.string.metric_distance), stringResource(R.string.metric_time), byTime, { byTime = it }, Modifier.weight(1f))
+                Toggle(stringResource(R.string.weeks), stringResource(R.string.months), byMonth, { byMonth = it }, Modifier.weight(1f))
+            }
+            Row {
+                Text(WorkoutFormat.incline(max), style = Numerals.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Canvas(Modifier.fillMaxWidth().height(120.dp).semantics { contentDescription = description }) {
+                val slot = size.width / values.size.coerceAtLeast(1)
+                drawLine(grid, androidx.compose.ui.geometry.Offset(0f, size.height), androidx.compose.ui.geometry.Offset(size.width, size.height))
+                values.forEachIndexed { i, v ->
+                    val h = (v / max * size.height).toFloat()
+                    drawRoundRect(
+                        if (i == values.lastIndex) current else bar,
+                        androidx.compose.ui.geometry.Offset(i * slot + slot * 0.18f, size.height - h),
+                        androidx.compose.ui.geometry.Size(slot * 0.64f, h),
+                        androidx.compose.ui.geometry.CornerRadius(3.dp.toPx()),
+                    )
+                }
+            }
+            Row(Modifier.fillMaxWidth()) {
+                periods.forEachIndexed { i, period ->
+                    val show = byMonth || i % 2 == 1 || i == periods.lastIndex
+                    Text(
+                        if (!show) "" else if (i == periods.lastIndex && !byMonth) stringResource(R.string.this_week_short) else period.start.format(labelFormat),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+            Text(
+                stringResource(if (byMonth) R.string.per_month else R.string.per_week, unit),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun Toggle(off: String, on: String, value: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier) {
+    SingleChoiceSegmentedButtonRow(modifier) {
+        SegmentedButton(selected = !value, onClick = { onChange(false) }, shape = SegmentedButtonDefaults.itemShape(0, 2)) { Text(off, maxLines = 1) }
+        SegmentedButton(selected = value, onClick = { onChange(true) }, shape = SegmentedButtonDefaults.itemShape(1, 2)) { Text(on, maxLines = 1) }
+    }
+}
+
+/** Longest, farthest and fastest, in the current unit system only. */
+@Composable
+private fun RecordsCard(state: HistoryUiState) {
+    val r = state.records
+    if (r.longest == null) return
+    val imperial = state.imperial
+    val dateFormat = remember { DateTimeFormatter.ofPattern("MMM d") }
+    fun date(at: Long) = Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()).format(dateFormat)
+    val rows = buildList {
+        add(Triple(stringResource(R.string.record_longest), Units.formatDuration(r.longest.value.toInt()), date(r.longest.at)))
+        r.farthest?.let {
+            add(Triple(stringResource(R.string.record_farthest), "${Units.formatDistance(it.value.toInt(), imperial)} ${distanceUnitLabel(imperial)}", date(it.at)))
+        }
+        val names = if (imperial) listOf(R.string.record_fastest_mile, R.string.record_fastest_3mi) else listOf(R.string.record_fastest_km, R.string.record_fastest_5km)
+        r.fastest.values.forEachIndexed { i, record ->
+            record?.let { add(Triple(stringResource(names[i]), Units.formatDuration(it.value.toInt()), date(it.at))) }
+        }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(stringResource(R.string.records), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp))
+        Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                rows.forEach { (label, value, at) ->
+                    Row(verticalAlignment = Alignment.Bottom) {
+                        Text(label, modifier = Modifier.weight(1f))
+                        Text(value, style = Numerals.title.copy(fontSize = 20.sp))
+                        Text(
+                            at,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.End,
+                            modifier = Modifier.width(64.dp),
+                        )
+                    }
+                }
             }
         }
     }
@@ -136,7 +282,11 @@ private fun WeekCard(state: HistoryUiState) {
 
 @Composable
 private fun SessionRow(session: Session, imperial: Boolean, onClick: () -> Unit) {
-    ElevatedCard(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+    androidx.compose.material3.Card(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+    ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
@@ -157,8 +307,8 @@ private fun SessionRow(session: Session, imperial: Boolean, onClick: () -> Unit)
                     Units.formatDuration(session.activeSec),
                     session.distanceMeters?.let { "${Units.formatDistance(it, imperial)} ${distanceUnitLabel(imperial)}" },
                     session.kcal?.let { "$it ${stringResource(R.string.unit_kcal)}" },
-                ).joinToString(" · "),
-                style = MaterialTheme.typography.labelLarge,
+                ).joinToString("   "),
+                style = Numerals.body,
             )
         }
     }
@@ -235,7 +385,13 @@ fun SessionDetailScreen(sessionId: Long, onBack: () -> Unit, onStarted: () -> Un
                 }
                 Badge(stringResource(if (session.completed) R.string.completed else R.string.ended_early), emphasized = session.completed)
             }
-            SessionStats(session, state.imperial)
+            SessionStatGrid(session, state.imperial)
+            if (session.samples.size >= 3) {
+                Text(stringResource(R.string.speed_and_incline), style = MaterialTheme.typography.titleMedium)
+                SpeedInclineChart(session, state.imperial)
+                Text(stringResource(R.string.splits), style = MaterialTheme.typography.titleMedium)
+                SplitsTable(session, state.imperial)
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (state.canRunAgain) {
                     FilledTonalButton(onClick = { if (viewModel.runAgain()) onStarted() }) {

@@ -105,4 +105,38 @@
     <string name="sort_duration">Duration</string>
     <string name="sort_by">Sort by %1$s</string>
     <string name="favorite_workout">Favorite %1$s</string>
+
+    <!-- History -->
+    <string name="avg_pace">Avg pace</string>
+    <string name="climb">Climb</string>
+    <string name="unit_ft">ft</string>
+    <string name="unit_m">m</string>
+    <string name="chart_description">Speed and incline over time</string>
+    <string name="chart_minutes">%1$d min</string>
+    <string name="split_mile">Mile %1$d</string>
+    <string name="split_km">Kilometer %1$d</string>
+    <string name="speed_and_incline">Speed and incline</string>
+    <string name="splits">Splits</string>
+    <string name="trends">Trends</string>
+    <string name="weeks">Weeks</string>
+    <string name="months">Months</string>
+    <string name="records">Records</string>
+    <string name="record_longest">Longest</string>
+    <string name="record_farthest">Farthest</string>
+    <string name="record_fastest_mile">Fastest mile</string>
+    <string name="record_fastest_3mi">Fastest 3 miles</string>
+    <string name="record_fastest_km">Fastest 1 km</string>
+    <string name="record_fastest_5km">Fastest 5 km</string>
+    <string name="week_goal_progress">%1$d of %2$d workouts</string>
+    <string name="week_totals">%1$s and %2$s %3$s</string>
+    <string name="streak_weeks">%1$d-week streak</string>
+    <string name="per_week">%1$s per week</string>
+    <string name="per_month">%1$s per month</string>
+    <string name="hours">hours</string>
+    <string name="this_week_short">Now</string>
+    <string name="weekly_goal">Weekly goal</string>
+    <string name="weekly_goal_value">%1$d workouts</string>
+    <string name="fewer_workouts">Fewer workouts</string>
+    <string name="more_workouts">More workouts</string>
+    <string name="trends_description">%1$s by %2$s, current period last</string>
 </resources>

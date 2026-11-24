@@ -170,13 +170,20 @@ There's one custom theme. Saving replaces the colors you had before.
 
 ## History
 
-The **History** tab lists your completed workouts, with a summary of **This week** at the top. Tap a workout to see:
+The **History** tab starts with how you're doing:
 
-- Total time, distance, average speed and calories.
-- A chart comparing the planned profile with your actual average speed in each segment.
-- Which intervals you completed or skipped, and whether you ended early.
+- **This week**: a ring showing workouts done against your weekly goal (set it in **Settings** → **Workouts**), your time and distance this week, and your streak of weeks with at least one workout.
+- **Trends**: distance or time per week or per month. The current week or month is the solid bar.
+- **Records**: your longest and farthest workouts, and your fastest mile and 3 miles (or fastest 1 km and 5 km in kilometers).
 
-From there you can **Run again**, **Send to Health Connect**, or delete the record. Deleting a record from History doesn't remove anything you've already sent to Health Connect.
+Below that are your workouts by month. Tap one to see:
+
+- Time, distance, average pace and speed, calories, and **Climb** (worked out from your speed and incline).
+- A chart of speed (blue line) and incline (amber area) over the workout.
+- **Splits** per mile or per kilometer, following your units setting.
+- A chart comparing the planned profile with your actual average speed in each segment, and which intervals you completed, adjusted or skipped.
+
+From there you can **Run again**, **Send to Health Connect**, or delete the record. Deleting shows **Undo** for a few seconds. Deleting a record from History doesn't remove anything you've already sent to Health Connect.
 
 ## Health Connect
 

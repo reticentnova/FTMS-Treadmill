@@ -28,7 +28,11 @@ data class Settings(
     val notificationPromptDismissed: Boolean = false,
     /** The run screen opens in glanceable mode. */
     val runGlanceable: Boolean = false,
+    /** Workouts per week the History tab's ring counts toward. */
+    val weeklyGoal: Int = DEFAULT_WEEKLY_GOAL,
 )
+
+const val DEFAULT_WEEKLY_GOAL = 3
 
 /**
  * One-tap speed and incline values. Speeds are kept per unit system, in that system's own numbers, so switching
@@ -112,6 +116,7 @@ class SettingsRepository @Inject constructor(
                 ),
                 notificationPromptDismissed = prefs[NOTIFICATION_PROMPT_DISMISSED] ?: false,
                 runGlanceable = prefs[RUN_GLANCEABLE] ?: false,
+                weeklyGoal = prefs[WEEKLY_GOAL] ?: DEFAULT_WEEKLY_GOAL,
             )
         }
 
@@ -182,6 +187,10 @@ class SettingsRepository @Inject constructor(
         dataStore.edit { it[SHORTCUTS_INCLINE] = Shortcuts.encode(values) }
     }
 
+    suspend fun setWeeklyGoal(value: Int) {
+        dataStore.edit { it[WEEKLY_GOAL] = value.coerceIn(1, 14) }
+    }
+
     suspend fun setRunGlanceable(value: Boolean) {
         dataStore.edit { it[RUN_GLANCEABLE] = value }
     }
@@ -244,5 +253,6 @@ class SettingsRepository @Inject constructor(
         val SHORTCUTS_INCLINE = stringPreferencesKey("shortcuts_incline")
         val NOTIFICATION_PROMPT_DISMISSED = booleanPreferencesKey("notification_prompt_dismissed")
         val RUN_GLANCEABLE = booleanPreferencesKey("run_glanceable")
+        val WEEKLY_GOAL = intPreferencesKey("weekly_goal")
     }
 }

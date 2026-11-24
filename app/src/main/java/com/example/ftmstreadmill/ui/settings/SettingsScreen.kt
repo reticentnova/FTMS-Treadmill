@@ -115,6 +115,7 @@ class SettingsViewModel @Inject constructor(
     fun setCustomTheme(value: ThemeColors) = launch { repository.setCustomThemeColors(value) }
     fun setSpeedShortcuts(imperial: Boolean, values: List<Double>) = launch { repository.setSpeedShortcuts(imperial, values) }
     fun setInclineShortcuts(values: List<Double>) = launch { repository.setInclineShortcuts(values) }
+    fun setWeeklyGoal(value: Int) = launch { repository.setWeeklyGoal(value) }
 
     /** Disconnects and forgets the saved treadmill; [restore] puts it back for Undo. */
     fun forget() {
@@ -306,6 +307,29 @@ fun SettingsScreen(onBack: () -> Unit, viewModel: SettingsViewModel = hiltViewMo
                     SwitchRow(stringResource(R.string.cue_voice), stringResource(R.string.cue_voice_desc), workout.cueVoice, viewModel::setCueVoice)
                     RowDivider()
                     SwitchRow(stringResource(R.string.cue_vibrate), stringResource(R.string.cue_vibrate_desc), workout.cueVibrate, viewModel::setCueVibrate)
+                }
+
+                Section(stringResource(R.string.settings_workouts)) {
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(stringResource(R.string.weekly_goal), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                        com.example.ftmstreadmill.ui.common.StepButton(
+                            false, Measure.NEUTRAL, stringResource(R.string.weekly_goal),
+                            { viewModel.setWeeklyGoal(settings.weeklyGoal - 1) }, size = 44.dp, enabled = settings.weeklyGoal > 1,
+                        )
+                        Text(
+                            stringResource(R.string.weekly_goal_value, settings.weeklyGoal),
+                            style = Numerals.body,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                            modifier = Modifier.widthIn(min = 104.dp),
+                        )
+                        com.example.ftmstreadmill.ui.common.StepButton(
+                            true, Measure.NEUTRAL, stringResource(R.string.weekly_goal),
+                            { viewModel.setWeeklyGoal(settings.weeklyGoal + 1) }, size = 44.dp, enabled = settings.weeklyGoal < 14,
+                        )
+                    }
                 }
 
                 Section(stringResource(R.string.settings_defaults)) {

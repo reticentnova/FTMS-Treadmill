@@ -3,6 +3,10 @@ package com.example.ftmstreadmill.ui.history
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.ftmstreadmill.data.HistoryRepository
+import com.example.ftmstreadmill.data.Records
+import com.example.ftmstreadmill.data.PeriodTotal
+import com.example.ftmstreadmill.data.Period
+import com.example.ftmstreadmill.data.HistoryStats
 import com.example.ftmstreadmill.data.SettingsRepository
 import com.example.ftmstreadmill.data.WorkoutRepository
 import com.example.ftmstreadmill.health.ExportResult
@@ -35,6 +39,11 @@ data class HistoryUiState(
     val months: List<Pair<YearMonth, List<Session>>> = emptyList(),
     val thisWeek: WeekSummary = WeekSummary(0, 0, 0),
     val imperial: Boolean = false,
+    val weeklyGoal: Int = 3,
+    val streakWeeks: Int = 0,
+    val weeks: List<PeriodTotal> = emptyList(),
+    val monthTotals: List<PeriodTotal> = emptyList(),
+    val records: Records = Records(null, null, emptyMap()),
 ) {
     val isEmpty: Boolean get() = !loading && months.isEmpty()
 }
@@ -54,6 +63,11 @@ class HistoryViewModel @Inject constructor(
             months = sessions.groupBy { YearMonth.from(Instant.ofEpochMilli(it.startedAt).atZone(zone)) }.toList(),
             thisWeek = WeekSummary(week.size, week.sumOf { it.activeSec }, week.sumOf { it.distanceMeters ?: 0 }),
             imperial = settings.useImperialUnits,
+            weeklyGoal = settings.weeklyGoal,
+            streakWeeks = HistoryStats.weekStreak(sessions, LocalDate.now(zone), zone),
+            weeks = HistoryStats.totals(sessions, Period.WEEK, LocalDate.now(zone), zone, count = 8),
+            monthTotals = HistoryStats.totals(sessions, Period.MONTH, LocalDate.now(zone), zone, count = 6),
+            records = HistoryStats.records(sessions, settings.useImperialUnits),
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HistoryUiState())
 }

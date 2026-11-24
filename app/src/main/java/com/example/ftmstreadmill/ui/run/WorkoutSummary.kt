@@ -107,18 +107,9 @@ fun endReasonText(reason: EndReason): String? = when (reason) {
 /** Time, distance, calories and average speed in a card. */
 @Composable
 fun SessionStats(session: Session, imperial: Boolean) {
-    val avgSpeed = if (session.activeSec > 0 && (session.distanceMeters ?: 0) > 0) {
-        session.distanceMeters!! / 1000.0 / (session.activeSec / 3600.0)
-    } else {
-        null
-    }
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh), modifier = Modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth().padding(vertical = 16.dp)) {
-            MetricValue(stringResource(R.string.metric_time), Units.formatDuration(session.activeSec), "", Modifier.weight(1f))
-            MetricValue(stringResource(R.string.metric_distance), Units.formatDistance(session.distanceMeters, imperial), distanceUnitLabel(imperial), Modifier.weight(1f))
-            MetricValue(stringResource(R.string.avg_speed), Units.formatSpeed(avgSpeed, imperial), speedUnitLabel(imperial), Modifier.weight(1f))
-            MetricValue(stringResource(R.string.metric_calories), session.kcal?.toString() ?: "–", stringResource(R.string.unit_kcal), Modifier.weight(1f))
-        }
+    com.example.ftmstreadmill.ui.history.SessionStatGrid(session, imperial)
+    if (session.samples.size >= 3) {
+        com.example.ftmstreadmill.ui.history.SpeedInclineChart(session, imperial, Modifier.padding(top = 16.dp))
     }
 }
 
