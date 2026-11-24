@@ -382,7 +382,7 @@ private fun UpNext(run: WorkoutRunState.Active, imperial: Boolean) {
                 } else {
                     Text(segmentTitle(next), style = MaterialTheme.typography.titleMedium)
                     Text(
-                        segmentSummary(next.durationSec, next.speedKmh, next.inclinePercent, imperial),
+                        segmentSummary(next, imperial),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

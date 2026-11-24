@@ -58,6 +58,9 @@ import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberSwipeToDismissBoxState
@@ -84,6 +87,10 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.ftmstreadmill.R
+import com.example.ftmstreadmill.ui.common.distanceUnitLabel
+import com.example.ftmstreadmill.workout.model.WorkoutPlan
+import com.example.ftmstreadmill.workout.model.SpeedUnit
+import com.example.ftmstreadmill.workout.model.SegmentEnd
 import com.example.ftmstreadmill.ui.common.DurationEditDialog
 import com.example.ftmstreadmill.ui.common.NumberEditDialog
 import com.example.ftmstreadmill.ui.common.BeltProfile
@@ -96,7 +103,7 @@ import com.example.ftmstreadmill.ui.workouts.workoutStats
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
-private enum class Field { DURATION, SPEED, INCLINE }
+private enum class Field { DURATION, DISTANCE, SPEED, INCLINE }
 
 private data class EditTarget(val key: Long, val field: Field, val segment: DraftSegment)
 
@@ -218,7 +225,7 @@ fun WorkoutEditorScreen(route: Route.Editor, onClose: () -> Unit, onSaved: (Long
                         imperial = imperial,
                         onToggle = { viewModel.toggleExpanded(draft.warmup.key) },
                     ) {
-                        SegmentFields(draft.warmup, unit, viewModel, onEdit = { field -> editing = EditTarget(draft.warmup.key, field, draft.warmup) })
+                        SegmentFields(draft.warmup, unit, viewModel, onEdit = { field -> editing = EditTarget(draft.warmup.key, field, draft.warmup) }, allowOpen = false)
                     }
                 }
                 item(key = "intervals-header") {
@@ -295,7 +302,7 @@ fun WorkoutEditorScreen(route: Route.Editor, onClose: () -> Unit, onSaved: (Long
                         imperial = imperial,
                         onToggle = { viewModel.toggleExpanded(draft.cooldown.key) },
                     ) {
-                        SegmentFields(draft.cooldown, unit, viewModel, onEdit = { field -> editing = EditTarget(draft.cooldown.key, field, draft.cooldown) })
+                        SegmentFields(draft.cooldown, unit, viewModel, onEdit = { field -> editing = EditTarget(draft.cooldown.key, field, draft.cooldown) }, allowOpen = false)
                     }
                 }
                 item(key = "bottom") { Spacer(Modifier.height(48.dp)) }
@@ -312,6 +319,13 @@ fun WorkoutEditorScreen(route: Route.Editor, onClose: () -> Unit, onSaved: (Long
                 initialSec = target.segment.durationSec,
                 onDismiss = close,
                 onConfirm = { sec -> viewModel.updateSegment(target.key) { it.copy(durationSec = sec) }; close() },
+            )
+            Field.DISTANCE -> NumberEditDialog(
+                title = stringResource(R.string.ends_distance),
+                initial = target.segment.distance.toString(),
+                unit = distanceUnitLabel(imperial),
+                onDismiss = close,
+                onConfirm = { v -> viewModel.updateSegment(target.key) { it.copy(distance = v) }; close() },
             )
             Field.SPEED -> NumberEditDialog(
                 title = stringResource(R.string.metric_speed),
@@ -346,18 +360,55 @@ fun WorkoutEditorScreen(route: Route.Editor, onClose: () -> Unit, onSaved: (Long
     }
 }
 
-/** Duration, speed and incline steppers for one segment. */
+/** How the segment ends (time, distance or skip), then its length, speed and incline. */
 @Composable
-private fun SegmentFields(segment: DraftSegment, speedUnit: String, viewModel: WorkoutEditorViewModel, onEdit: (Field) -> Unit) {
+private fun SegmentFields(
+    segment: DraftSegment,
+    speedUnit: String,
+    viewModel: WorkoutEditorViewModel,
+    onEdit: (Field) -> Unit,
+    allowOpen: Boolean = true,
+) {
+    val imperial = speedUnit == stringResource(R.string.unit_mph)
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        ValueStepper(
-            label = stringResource(R.string.duration),
-            value = Units.formatDuration(segment.durationSec),
-            unit = "",
-            onDecrease = { viewModel.stepDuration(segment.key, up = false) },
-            onIncrease = { viewModel.stepDuration(segment.key, up = true) },
-            onEdit = { onEdit(Field.DURATION) },
-        )
+        Text(stringResource(R.string.ends_after), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        val choices = buildList {
+            add(SegmentEnd.TIME to R.string.ends_time)
+            add(SegmentEnd.DISTANCE to R.string.ends_distance)
+            if (allowOpen) add(SegmentEnd.OPEN to R.string.ends_skip)
+        }
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+            choices.forEachIndexed { i, (ends, label) ->
+                SegmentedButton(
+                    selected = segment.ends == ends,
+                    onClick = { viewModel.setEnds(segment.key, ends) },
+                    shape = SegmentedButtonDefaults.itemShape(i, choices.size),
+                ) { Text(stringResource(label), maxLines = 1) }
+            }
+        }
+        when (segment.ends) {
+            SegmentEnd.TIME -> ValueStepper(
+                label = stringResource(R.string.duration),
+                value = Units.formatDuration(segment.durationSec),
+                unit = "",
+                onDecrease = { viewModel.stepDuration(segment.key, up = false) },
+                onIncrease = { viewModel.stepDuration(segment.key, up = true) },
+                onEdit = { onEdit(Field.DURATION) },
+            )
+            SegmentEnd.DISTANCE -> ValueStepper(
+                label = stringResource(R.string.ends_distance),
+                value = "%.2f".format(java.util.Locale.getDefault(), segment.distance),
+                unit = distanceUnitLabel(imperial),
+                onDecrease = { viewModel.stepDistance(segment.key, up = false) },
+                onIncrease = { viewModel.stepDistance(segment.key, up = true) },
+                onEdit = { onEdit(Field.DISTANCE) },
+            )
+            SegmentEnd.OPEN -> Text(
+                stringResource(R.string.ends_skip_hint),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
         ValueStepper(
             label = stringResource(R.string.metric_speed),
             value = WorkoutFormat.number(segment.speed),
@@ -374,6 +425,15 @@ private fun SegmentFields(segment: DraftSegment, speedUnit: String, viewModel: W
             onIncrease = { viewModel.stepIncline(segment.key, up = true) },
             onEdit = { onEdit(Field.INCLINE) },
         )
+        if (segment.ends == SegmentEnd.DISTANCE && segment.speed > 0) {
+            val units = if (imperial) SpeedUnit.MPH else SpeedUnit.KMH
+            val seconds = WorkoutPlan.estimateSeconds(units.distanceToMeters(segment.distance), units.toKmh(segment.speed))
+            Text(
+                stringResource(R.string.distance_estimate, Units.formatDuration(seconds)),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 
@@ -614,7 +674,11 @@ private fun RepeatCard(
 @Composable
 private fun draftSummary(segment: DraftSegment, imperial: Boolean): String = stringResource(
     R.string.segment_summary,
-    Units.formatDuration(segment.durationSec),
+    when (segment.ends) {
+        SegmentEnd.TIME -> Units.formatDuration(segment.durationSec)
+        SegmentEnd.DISTANCE -> "%.2f %s".format(java.util.Locale.getDefault(), segment.distance, distanceUnitLabel(imperial))
+        SegmentEnd.OPEN -> stringResource(R.string.until_skipped)
+    },
     WorkoutFormat.number(segment.speed),
     speedUnitLabel(imperial),
     WorkoutFormat.incline(segment.incline),

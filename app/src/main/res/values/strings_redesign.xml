@@ -48,4 +48,28 @@
 
     <!-- Live Update notification -->
     <string name="notification_left_short">%1$s left</string>
+    <string name="notification_workout_elapsed">%1$s · %2$s</string>
+
+    <!-- Segment types -->
+    <string name="until_skipped">Until skipped</string>
+    <string name="ends_after">Ends after</string>
+    <string name="ends_time">Time</string>
+    <string name="ends_distance">Distance</string>
+    <string name="ends_skip">When I skip</string>
+    <string name="ends_skip_hint">Runs until you tap Skip on the run screen.</string>
+    <string name="distance_estimate">≈ %1$s at this speed</string>
+
+    <!-- Just run -->
+    <string name="just_run">Just run</string>
+    <string name="just_run_body">Recorded to History like any workout.</string>
+    <string name="goal">Goal</string>
+    <string name="goal_none">None</string>
+    <string name="goal_none_hint">Runs until you stop. Pause and Stop belt work as usual.</string>
+    <string name="just_run_starts_at">Starts at %1$s %2$s and %3$s %%.</string>
+    <string name="open_running">Open %1$s</string>
+
+    <!-- Voice cues -->
+    <string name="cue_open">as long as you like</string>
+    <string name="cue_distance_mi">%1$s miles</string>
+    <string name="cue_distance_km">%1$s kilometers</string>
 </resources>

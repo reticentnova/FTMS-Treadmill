@@ -83,6 +83,7 @@ import com.example.ftmstreadmill.ui.common.distanceUnitLabel
 import com.example.ftmstreadmill.ui.common.speedUnitLabel
 import com.example.ftmstreadmill.ui.theme.Ftms
 import com.example.ftmstreadmill.ui.theme.PrimaryButtonShape
+import com.example.ftmstreadmill.workout.WorkoutRunState
 import kotlinx.coroutines.flow.collectLatest
 
 /**
@@ -94,9 +95,14 @@ import kotlinx.coroutines.flow.collectLatest
 fun ControlScreen(
     onOpenSettings: () -> Unit,
     onBrowseWorkouts: () -> Unit,
+    onOpenRun: () -> Unit,
     viewModel: ControlViewModel = hiltViewModel(),
+    justRun: JustRunViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val runState by justRun.runState.collectAsStateWithLifecycle()
+    var showJustRun by rememberSaveable { mutableStateOf(false) }
+    val justRunName = stringResource(R.string.just_run)
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
     var showPicker by rememberSaveable { mutableStateOf(false) }
@@ -226,7 +232,10 @@ fun ControlScreen(
                         onSpeedPick = { viewModel.setSpeed(it) },
                         onInclineStep = viewModel::adjustIncline,
                         onInclinePick = viewModel::setIncline,
-                        onStart = viewModel::start,
+                        running = (runState as? WorkoutRunState.Active)?.workout?.name,
+                        onJustRun = { showJustRun = true },
+                        onOpenRun = onOpenRun,
+                        onResume = viewModel::start,
                         onPause = viewModel::pause,
                         onStop = viewModel::stop,
                     )
@@ -235,6 +244,22 @@ fun ControlScreen(
                 }
             }
         }
+    }
+
+    if (showJustRun) {
+        JustRunSheet(
+            imperial = state.settings.useImperialUnits,
+            speedKmh = state.displayedSpeedTargetKmh?.takeIf { it > 0 } ?: (2 * 1.609344),
+            inclinePercent = state.displayedInclineTargetPercent ?: 0.0,
+            onStart = { goal ->
+                showJustRun = false
+                val imperial = state.settings.useImperialUnits
+                if (justRun.start(justRunName, imperial, state.displayedSpeedTargetKmh ?: 0.0, state.displayedInclineTargetPercent ?: 0.0, goal)) {
+                    onOpenRun()
+                }
+            },
+            onDismiss = { showJustRun = false },
+        )
     }
 
     if (showPicker && hasPermissions) {
@@ -455,7 +480,10 @@ private fun ConnectedContent(
     onSpeedPick: (Double) -> Unit,
     onInclineStep: (Int) -> Unit,
     onInclinePick: (Double) -> Unit,
-    onStart: () -> Unit,
+    running: String?,
+    onJustRun: () -> Unit,
+    onOpenRun: () -> Unit,
+    onResume: () -> Unit,
     onPause: () -> Unit,
     onStop: () -> Unit,
 ) {
@@ -528,23 +556,30 @@ private fun ConnectedContent(
     }
 
     Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (moving) {
-            FilledTonalButton(onClick = onPause, shape = PrimaryButtonShape, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) {
-                Icon(Icons.Filled.Pause, contentDescription = null)
-                Spacer(Modifier.size(8.dp))
-                Text(stringResource(R.string.pause), style = MaterialTheme.typography.titleMedium)
-            }
-        } else {
-            Button(
-                onClick = onStart,
-                shape = PrimaryButtonShape,
-                colors = ButtonDefaults.buttonColors(),
-                modifier = Modifier.weight(1f).heightIn(min = 56.dp),
-            ) {
-                Icon(Icons.Filled.PlayArrow, contentDescription = null)
-                Spacer(Modifier.size(8.dp))
-                Text(stringResource(R.string.start), style = MaterialTheme.typography.titleMedium)
-            }
+        // The primary action records a run: start one, or go back to the one in progress.
+        Button(
+            onClick = if (running != null) onOpenRun else onJustRun,
+            shape = PrimaryButtonShape,
+            colors = ButtonDefaults.buttonColors(),
+            modifier = Modifier.weight(1f).heightIn(min = 56.dp),
+        ) {
+            Icon(Icons.Filled.PlayArrow, contentDescription = null)
+            Spacer(Modifier.size(8.dp))
+            Text(
+                if (running != null) stringResource(R.string.open_running, running) else stringResource(R.string.just_run),
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 1,
+            )
+        }
+        // Pause and resume the belt itself, outside any workout.
+        FilledTonalButton(
+            onClick = if (moving) onPause else onResume,
+            shape = PrimaryButtonShape,
+            modifier = Modifier.heightIn(min = 56.dp),
+        ) {
+            Icon(if (moving) Icons.Filled.Pause else Icons.Filled.PlayArrow, contentDescription = null)
+            Spacer(Modifier.size(8.dp))
+            Text(stringResource(if (moving) R.string.pause else R.string.resume), style = MaterialTheme.typography.titleMedium)
         }
     }
     StopBeltButton(beltMoving = moving, onClick = onStop)

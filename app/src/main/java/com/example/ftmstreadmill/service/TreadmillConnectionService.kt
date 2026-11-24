@@ -124,6 +124,8 @@ class TreadmillConnectionService : LifecycleService() {
         val intervalNumber: Int?,
         val intervalCount: Int,
         val secondsLeft: Int,
+        /** An open segment counts up instead: [secondsLeft] is then the time spent in it. */
+        val open: Boolean = false,
         val progressPermille: Int,
         val paused: Boolean,
         /** Planned segment lengths, for the segmented Live Update bar. */
@@ -140,7 +142,8 @@ class TreadmillConnectionService : LifecycleService() {
             kind = active.current.kind,
             intervalNumber = active.current.intervalNumber,
             intervalCount = active.plan.intervalCount,
-            secondsLeft = active.segmentRemainingSec,
+            secondsLeft = if (active.current.open) (active.segmentElapsedMs / 1000).toInt() else active.segmentRemainingSec,
+            open = active.current.open,
             progressPermille = (active.planProgress * 1000).toInt(),
             paused = active.phase == RunPhase.PAUSED,
             segmentsSec = active.plan.segments.map { it.durationSec },
@@ -158,7 +161,11 @@ class TreadmillConnectionService : LifecycleService() {
         return if (w.paused) {
             getString(R.string.notification_workout_paused, segment + name)
         } else {
-            getString(R.string.notification_workout_left, segment + name, Units.formatDuration(w.secondsLeft))
+            getString(
+                if (w.open) R.string.notification_workout_elapsed else R.string.notification_workout_left,
+                segment + name,
+                Units.formatDuration(w.secondsLeft),
+            )
         }
     }
 

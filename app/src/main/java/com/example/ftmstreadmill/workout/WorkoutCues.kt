@@ -100,7 +100,12 @@ class WorkoutCues @Inject constructor(
         )
         val minutes = segment.durationSec / 60
         val seconds = segment.durationSec % 60
+        val distance = segment.distanceMeters?.let {
+            "%.2f".format(Locale.getDefault(), unit.distanceFromMeters(it)).removeSuffix("0").removeSuffix(".0").removeSuffix(",0")
+        }
         val length = when {
+            segment.open -> context.getString(R.string.cue_open)
+            distance != null -> context.getString(if (imperial) R.string.cue_distance_mi else R.string.cue_distance_km, distance)
             minutes == 0 -> context.resources.getQuantityString(R.plurals.cue_seconds, seconds, seconds)
             seconds == 0 -> context.resources.getQuantityString(R.plurals.cue_minutes, minutes, minutes)
             else -> context.resources.getQuantityString(R.plurals.cue_minutes, minutes, minutes) + " " +

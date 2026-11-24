@@ -40,17 +40,18 @@ While you're connected, a notification shows the current speed and has **Stop be
 
 The **Treadmill** tab shows live data from the treadmill:
 
-- **Speed** and **Incline**
-- **Distance**, **Time** and **Pace**
-- **Calories**, **Heart rate** and **Status**, when the treadmill reports them
+- **Speed** (in blue) and **Incline** (in amber), in large numbers you can read from the belt
+- **Distance**, **Time**, **Pace**, **Calories** and **Heart rate**, but only the ones your treadmill reports
 
 Below the stats are the controls:
 
-- **Speed**: tap **−** / **+** to adjust by 0.1 mph (or 0.1 km/h), or tap a shortcut (2, 3, 4, 6 mph or 3, 5, 8, 10 km/h) to jump straight to that speed.
-- **Incline**: tap **−** / **+** to adjust.
-- **Start**, **Pause** and **STOP** control the belt.
+- **Speed**: tap **−** / **+** to adjust by 0.1 mph (or 0.1 km/h), or tap a shortcut to jump straight to that speed. The shortcut matching the current target is filled in.
+- **Incline**: tap **−** / **+** to adjust, or tap a shortcut.
+- **Just run** records a run without building a workout. Pick a time or distance goal, or none, and it starts at the current speed and incline. The run is saved to History like any workout.
+- **Pause** / **Resume** pause the belt.
+- **Stop belt** stops it. The button is only active while the belt is moving; otherwise it's outlined in gray with *The belt isn't moving* underneath.
 
-A dash (**–**) means the treadmill isn't sending that value right now.
+Change the shortcuts in **Settings** → **Shortcuts**. Speed shortcuts are kept separately for mph and km/h, so switching units never gives you values like 3.1.
 
 <br clear="right">
 
@@ -102,7 +103,7 @@ In the editor:
 - Give the workout a **name** and, if you like, a **description**.
 - Turn the **Warmup** and **Cooldown** on or off, and tap them to change their duration, speed and incline.
 - Tap **+ Interval** to add a single interval, or **Repeat block** to add a group of intervals that repeats. Use **−** / **+** on a block to set how many times it repeats.
-- Tap an interval to expand it and set its duration, speed and incline.
+- Tap an interval to expand it. Under **Ends after**, choose **Time**, **Distance** or **When I skip**, then set the length, speed and incline. A distance interval shows roughly how long it takes at that speed; a **When I skip** interval runs until you tap **Skip** on the run screen.
 - Drag the **═** handle to reorder intervals.
 - The profile chart at the top updates as you edit.
 
@@ -187,7 +188,7 @@ Workouts are stored as plain JSON files, so you can back them up, share them, or
 ```json
 {
   "format": "ftms-workout",
-  "version": 1,
+  "version": 2,
   "name": "Rolling Hills",
   "description": "Alternate climbs and flats at a steady walking pace.",
   "units": "mph",
@@ -197,7 +198,7 @@ Workouts are stored as plain JSON files, so you can back them up, share them, or
       "repeat": 5,
       "intervals": [
         { "name": "Hill", "duration": "2:00", "speed": 3.2, "incline": 6 },
-        { "name": "Flat", "duration": "2:00", "speed": 3.4, "incline": 1 }
+        { "name": "Flat", "distance": 0.1, "speed": 3.4, "incline": 1 }
       ]
     }
   ],
@@ -213,6 +214,7 @@ Workouts are stored as plain JSON files, so you can back them up, share them, or
 | `warmup`, `cooldown` | Optional single segments. |
 | `intervals` | A list of segments and/or repeat blocks. A repeat block has a `repeat` count and its own `intervals` list. |
 | `duration` | `"m:ss"` (for example `"2:30"`) or a whole number of seconds. |
+| `distance` | Instead of `duration`: miles for `"mph"` files, kilometers for `"km/h"` files. A segment with neither runs until you tap **Skip**. |
 | `speed`, `incline` | Speed in `units`. Incline is a percentage and defaults to `0`. |
 | `name` (on a segment) | Optional label, such as `"Hill"`. |
 

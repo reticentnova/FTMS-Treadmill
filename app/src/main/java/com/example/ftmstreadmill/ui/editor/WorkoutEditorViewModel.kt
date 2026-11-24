@@ -9,6 +9,7 @@ import com.example.ftmstreadmill.data.WorkoutRepository
 import com.example.ftmstreadmill.ui.nav.Route
 import com.example.ftmstreadmill.workout.io.WorkoutFormatException
 import com.example.ftmstreadmill.workout.io.WorkoutJson
+import com.example.ftmstreadmill.workout.model.SegmentEnd
 import com.example.ftmstreadmill.workout.model.SpeedUnit
 import com.example.ftmstreadmill.workout.model.WorkoutPlan
 import dagger.assisted.Assisted
@@ -144,6 +145,7 @@ class WorkoutEditorViewModel @AssistedInject constructor(
         fun clamp(seg: DraftSegment) = change(seg).let {
             it.copy(
                 durationSec = it.durationSec.coerceIn(MIN_DURATION_SEC, WorkoutJson.MAX_SEGMENT_SEC),
+                distance = round2(it.distance.coerceIn(distanceStep(), s.draft?.units?.distanceFromMeters(WorkoutJson.MAX_SEGMENT_METERS) ?: 30.0)),
                 speed = round1(it.speed.coerceIn(s.speedMin, s.speedMax)),
                 incline = (it.incline.coerceIn(s.inclineMin, s.inclineMax) * 10).let { v -> Math.round(v) / 10.0 },
             )
@@ -166,6 +168,17 @@ class WorkoutEditorViewModel @AssistedInject constructor(
         val step = durationStep(it.durationSec, up)
         val snapped = if (up) (it.durationSec / step + 1) * step else ((it.durationSec - 1) / step) * step
         it.copy(durationSec = snapped)
+    }
+
+    fun setEnds(key: Long, ends: SegmentEnd) = updateSegment(key) { it.copy(ends = ends) }
+
+    /** 0.05 mi or 0.1 km per tap. */
+    private fun distanceStep(): Double = if (_state.value.draft?.units == SpeedUnit.MPH) 0.05 else 0.1
+
+    fun stepDistance(key: Long, up: Boolean) = updateSegment(key) {
+        val step = distanceStep()
+        val n = Math.round(it.distance / step) + if (up) 1 else -1
+        it.copy(distance = n * step)
     }
 
     fun stepSpeed(key: Long, up: Boolean) = updateSegment(key) { it.copy(speed = it.speed + if (up) 0.1 else -0.1) }

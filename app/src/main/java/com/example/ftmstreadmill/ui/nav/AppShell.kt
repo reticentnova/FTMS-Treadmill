@@ -133,7 +133,7 @@ fun AppShell(appViewModel: AppViewModel) {
                             rememberViewModelStoreNavEntryDecorator(),
                         ),
                         entryProvider = entryProvider {
-                            entry<Route.Control> { ControlScreen(onOpenSettings = { navigator.push(Route.Settings) }, onBrowseWorkouts = { navigator.selectTab(Route.Workouts) }) }
+                            entry<Route.Control> { ControlScreen(onOpenSettings = { navigator.push(Route.Settings) }, onBrowseWorkouts = { navigator.selectTab(Route.Workouts) }, onOpenRun = navigator::openRun) }
                             entry<Route.Workouts> {
                                 WorkoutsScreen(
                                     onOpenSaved = { navigator.push(Route.WorkoutDetail(savedId = it)) },

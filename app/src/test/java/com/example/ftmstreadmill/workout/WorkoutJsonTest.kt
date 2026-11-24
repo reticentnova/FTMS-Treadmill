@@ -13,6 +13,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
+import com.example.ftmstreadmill.workout.model.SegmentEnd
+import org.junit.Assert.assertFalse
 import org.junit.Test
 import java.io.File
 
@@ -99,6 +101,43 @@ class WorkoutJsonTest {
         assertEquals(3.5 * SpeedUnit.KM_PER_MILE, plan.segments[1].speedKmh, 1e-9)
         assertEquals(4, plan.segments.last { it.repeat != null }.repeat!!.round)
         assertEquals(420, plan.startOffsets[2])
+    }
+
+    @Test
+    fun `version 2 adds distance and open segments`() {
+        val v2 = Workout(
+            name = "Mixed",
+            units = SpeedUnit.MPH,
+            intervals = listOf(Segment("Mile", speed = 4.0, distance = 1.0), Segment("Easy", speed = 3.0)),
+        )
+        val text = WorkoutJson.encode(v2)
+        assertTrue(text, "\"version\": 2" in text)
+        assertTrue(text, "\"distance\": 1.0" in text)
+        assertFalse("open segment has no duration", "\"duration\"" in text)
+        val back = WorkoutJson.decodeSingle(text)
+        assertEquals(v2, back)
+        assertEquals(SegmentEnd.DISTANCE, (back.intervals[0] as Segment).ends)
+        assertEquals(SegmentEnd.OPEN, (back.intervals[1] as Segment).ends)
+
+        val plan = WorkoutPlan.of(back)
+        assertEquals(1609.344, plan.segments[0].distanceMeters!!, 0.001)
+        assertEquals("1 mi at 4 mph", 900, plan.segments[0].durationSec)
+        assertTrue(plan.hasOpenSegment)
+    }
+
+    @Test
+    fun `version 1 files still load`() {
+        val text = """{ "format": "ftms-workout", "version": 1, "name": "Old", "units": "mph",
+            "intervals": [ { "duration": "2:00", "speed": 3.0, "incline": 1 } ] }"""
+        val workout = WorkoutJson.decodeSingle(text)
+        assertEquals(SegmentEnd.TIME, (workout.intervals[0] as Segment).ends)
+        assertEquals(120, (workout.intervals[0] as Segment).durationSec)
+    }
+
+    @Test
+    fun `rejects a bad distance`() {
+        val text = """{ "name": "Bad", "units": "km/h", "intervals": [ { "distance": -1, "speed": 5 } ] }"""
+        assertThrows(WorkoutFormatException::class.java) { WorkoutJson.decode(text) }
     }
 
     @Test
