@@ -15,9 +15,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -31,6 +28,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import com.example.ftmstreadmill.R
+import com.example.ftmstreadmill.ui.common.SegmentedToggle
 import com.example.ftmstreadmill.data.TreadmillController
 import com.example.ftmstreadmill.ui.common.Measure
 import com.example.ftmstreadmill.ui.common.TargetStepper
@@ -96,13 +94,7 @@ fun JustRunSheet(
             Text(stringResource(R.string.just_run_body), color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(stringResource(R.string.goal), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp))
             val choices = listOf(GoalKind.NONE to R.string.goal_none, GoalKind.TIME to R.string.ends_time, GoalKind.DISTANCE to R.string.ends_distance)
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                choices.forEachIndexed { i, (k, label) ->
-                    SegmentedButton(selected = kind == k, onClick = { kind = k }, shape = SegmentedButtonDefaults.itemShape(i, choices.size)) {
-                        Text(stringResource(label))
-                    }
-                }
-            }
+            SegmentedToggle(choices.map { (k, label) -> k to stringResource(label) }, kind, { kind = it }, Modifier.fillMaxWidth())
             when (kind) {
                 GoalKind.NONE -> Text(stringResource(R.string.goal_none_hint), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 GoalKind.TIME -> TargetStepper(

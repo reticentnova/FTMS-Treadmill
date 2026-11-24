@@ -29,9 +29,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -59,6 +56,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.ftmstreadmill.R
+import com.example.ftmstreadmill.ui.common.SegmentedToggle
 import com.example.ftmstreadmill.data.DarkMode
 import com.example.ftmstreadmill.data.ThemeColors
 import com.example.ftmstreadmill.data.ThemeSettings
@@ -83,15 +81,7 @@ fun AppearanceSettings(
         DarkMode.LIGHT to R.string.theme_mode_light,
         DarkMode.DARK to R.string.theme_mode_dark,
     )
-    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-        modes.forEachIndexed { index, (mode, label) ->
-            SegmentedButton(
-                selected = theme.darkMode == mode,
-                onClick = { onDarkMode(mode) },
-                shape = SegmentedButtonDefaults.itemShape(index, modes.size),
-            ) { Text(stringResource(label)) }
-        }
-    }
+    SegmentedToggle(modes.map { (mode, label) -> mode to stringResource(label) }, theme.darkMode, onDarkMode, Modifier.fillMaxWidth())
 
     Text(stringResource(R.string.theme_colors), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = 8.dp))
     // The wallpaper swatch shows what the wallpaper scheme currently resolves to.

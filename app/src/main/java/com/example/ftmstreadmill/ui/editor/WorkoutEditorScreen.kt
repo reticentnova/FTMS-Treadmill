@@ -60,9 +60,6 @@ import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberSwipeToDismissBoxState
@@ -89,6 +86,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.ftmstreadmill.R
+import com.example.ftmstreadmill.ui.common.SegmentedToggle
 import com.example.ftmstreadmill.ui.common.distanceUnitLabel
 import com.example.ftmstreadmill.workout.model.WorkoutPlan
 import com.example.ftmstreadmill.workout.model.SpeedUnit
@@ -380,15 +378,12 @@ private fun SegmentFields(
             add(SegmentEnd.DISTANCE to R.string.ends_distance)
             if (allowOpen) add(SegmentEnd.OPEN to R.string.ends_skip)
         }
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-            choices.forEachIndexed { i, (ends, label) ->
-                SegmentedButton(
-                    selected = segment.ends == ends,
-                    onClick = { viewModel.setEnds(segment.key, ends) },
-                    shape = SegmentedButtonDefaults.itemShape(i, choices.size),
-                ) { Text(stringResource(label), maxLines = 1) }
-            }
-        }
+        SegmentedToggle(
+            choices.map { (ends, label) -> ends to stringResource(label) },
+            segment.ends,
+            { viewModel.setEnds(segment.key, it) },
+            Modifier.fillMaxWidth(),
+        )
         when (segment.ends) {
             SegmentEnd.TIME -> ValueStepper(
                 label = stringResource(R.string.duration),

@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.ftmstreadmill.R
+import com.example.ftmstreadmill.ui.common.SegmentedToggle
 import androidx.compose.foundation.clickable
 import kotlinx.coroutines.launch
 import androidx.compose.material.icons.outlined.Share
@@ -64,9 +65,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.material.icons.outlined.LocalFireDepartment
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.Surface
 import androidx.compose.foundation.Canvas
 import com.example.ftmstreadmill.ui.common.MetricValue
@@ -238,10 +236,7 @@ private fun TrendsCard(state: HistoryUiState) {
 
 @Composable
 private fun Toggle(off: String, on: String, value: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier) {
-    SingleChoiceSegmentedButtonRow(modifier) {
-        SegmentedButton(selected = !value, onClick = { onChange(false) }, shape = SegmentedButtonDefaults.itemShape(0, 2)) { Text(off, maxLines = 1) }
-        SegmentedButton(selected = value, onClick = { onChange(true) }, shape = SegmentedButtonDefaults.itemShape(1, 2)) { Text(on, maxLines = 1) }
-    }
+    SegmentedToggle(listOf(false to off, true to on), value, onChange, modifier)
 }
 
 /** Longest, farthest and fastest, in the current unit system only. */

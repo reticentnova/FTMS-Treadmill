@@ -25,9 +25,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
@@ -58,6 +55,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.example.ftmstreadmill.R
+import com.example.ftmstreadmill.ui.common.SegmentedToggle
 import com.example.ftmstreadmill.data.ConnectionState
 import com.example.ftmstreadmill.data.DarkMode
 import com.example.ftmstreadmill.data.DeviceInfo
@@ -312,18 +310,12 @@ fun SettingsScreen(onBack: () -> Unit, viewModel: SettingsViewModel = hiltViewMo
                 }
 
                 Heading(stringResource(R.string.settings_units))
-                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                    SegmentedButton(
-                        selected = imperial,
-                        onClick = { viewModel.setImperial(true) },
-                        shape = SegmentedButtonDefaults.itemShape(0, 2),
-                    ) { Text(stringResource(R.string.units_miles)) }
-                    SegmentedButton(
-                        selected = !imperial,
-                        onClick = { viewModel.setImperial(false) },
-                        shape = SegmentedButtonDefaults.itemShape(1, 2),
-                    ) { Text(stringResource(R.string.units_kilometers)) }
-                }
+                SegmentedToggle(
+                    listOf(true to stringResource(R.string.units_miles), false to stringResource(R.string.units_kilometers)),
+                    imperial,
+                    viewModel::setImperial,
+                    Modifier.fillMaxWidth(),
+                )
 
                 Heading(stringResource(R.string.settings_appearance))
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
