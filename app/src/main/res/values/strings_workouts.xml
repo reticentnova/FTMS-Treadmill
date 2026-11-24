@@ -162,6 +162,7 @@
     <string name="theme_mode_light">Light</string>
     <string name="theme_mode_dark">Dark</string>
     <string name="theme_colors">Colors</string>
+    <string name="theme_deck">Deck</string>
     <string name="theme_dynamic">Wallpaper</string>
     <string name="theme_ocean">Ocean</string>
     <string name="theme_forest">Forest</string>

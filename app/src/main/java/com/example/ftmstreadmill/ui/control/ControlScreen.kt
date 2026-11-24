@@ -65,12 +65,21 @@ import com.example.ftmstreadmill.ble.AndroidBleClient
 import com.example.ftmstreadmill.data.ConnectionState
 import com.example.ftmstreadmill.ftms.model.MachineStatus
 import com.example.ftmstreadmill.ftms.model.TrainingStatus
+import com.example.ftmstreadmill.ui.common.SettingsAction
 import com.example.ftmstreadmill.ui.common.Units
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material3.Icon
 import kotlinx.coroutines.flow.collectLatest
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ControlScreen(viewModel: ControlViewModel = hiltViewModel()) {
+fun ControlScreen(
+    onOpenSettings: () -> Unit,
+    onBrowseWorkouts: () -> Unit,
+    viewModel: ControlViewModel = hiltViewModel(),
+) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
@@ -106,16 +115,7 @@ fun ControlScreen(viewModel: ControlViewModel = hiltViewModel()) {
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.app_name)) },
-                actions = {
-                    OverflowMenu(
-                        useImperial = state.settings.useImperialUnits,
-                        autoReconnect = state.settings.autoReconnect,
-                        hasSavedDevice = state.settings.lastDevice != null,
-                        onImperialChange = viewModel::setUseImperialUnits,
-                        onAutoReconnectChange = viewModel::setAutoReconnect,
-                        onForgetDevice = viewModel::forgetDevice,
-                    )
-                },
+                actions = { SettingsAction(onOpenSettings) },
             )
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -181,44 +181,6 @@ fun ControlScreen(viewModel: ControlViewModel = hiltViewModel()) {
     }
 }
 
-@Composable
-private fun OverflowMenu(
-    useImperial: Boolean,
-    autoReconnect: Boolean,
-    hasSavedDevice: Boolean,
-    onImperialChange: (Boolean) -> Unit,
-    onAutoReconnectChange: (Boolean) -> Unit,
-    onForgetDevice: () -> Unit,
-) {
-    var expanded by remember { mutableStateOf(false) }
-    val menuLabel = stringResource(R.string.menu)
-    Box {
-        IconButton(onClick = { expanded = true }, modifier = Modifier.semantics { contentDescription = menuLabel }) {
-            Text("⋮", style = MaterialTheme.typography.titleLarge)
-        }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.menu_imperial)) },
-                trailingIcon = { Checkbox(checked = useImperial, onCheckedChange = null) },
-                onClick = { onImperialChange(!useImperial) },
-            )
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.menu_auto_reconnect)) },
-                trailingIcon = { Checkbox(checked = autoReconnect, onCheckedChange = null) },
-                onClick = { onAutoReconnectChange(!autoReconnect) },
-            )
-            if (hasSavedDevice) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.menu_forget_device)) },
-                    onClick = {
-                        expanded = false
-                        onForgetDevice()
-                    },
-                )
-            }
-        }
-    }
-}
 
 @Composable
 private fun PermissionCard(onGrant: () -> Unit, onOpenSettings: () -> Unit) {
@@ -448,7 +410,7 @@ private fun StepperRow(label: String, target: String, enabled: Boolean, onDecrea
             onClick = onDecrease,
             enabled = enabled,
             modifier = Modifier.size(56.dp).semantics { contentDescription = "$decrease $label" },
-        ) { Text("−", style = MaterialTheme.typography.headlineMedium) }
+        ) { Icon(Icons.Filled.Remove, contentDescription = null) }
         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(label, style = MaterialTheme.typography.labelLarge)
             Text(stringResource(R.string.target_value, target), style = MaterialTheme.typography.titleMedium)
@@ -457,7 +419,7 @@ private fun StepperRow(label: String, target: String, enabled: Boolean, onDecrea
             onClick = onIncrease,
             enabled = enabled,
             modifier = Modifier.size(56.dp).semantics { contentDescription = "$increase $label" },
-        ) { Text("+", style = MaterialTheme.typography.headlineMedium) }
+        ) { Icon(Icons.Filled.Add, contentDescription = null) }
     }
     Spacer(Modifier.height(0.dp))
 }

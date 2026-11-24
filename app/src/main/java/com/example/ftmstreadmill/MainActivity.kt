@@ -31,7 +31,7 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) handleImport(intent)
         setContent {
             val theme by appViewModel.theme.collectAsStateWithLifecycle()
-            // DataStore loads in a few milliseconds; skip that frame rather than flash the default colours.
+            // DataStore loads in a few milliseconds; skip that frame rather than flash the default colors.
             val loaded = theme ?: return@setContent
             val dark = loaded.isDark()
             LaunchedEffect(dark) { applySystemBarStyle(dark) }

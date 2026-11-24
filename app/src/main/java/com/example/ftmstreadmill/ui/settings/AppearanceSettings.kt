@@ -67,7 +67,7 @@ import com.example.ftmstreadmill.ui.theme.isDark
 import com.example.ftmstreadmill.ui.theme.rememberColorScheme
 import java.util.Locale
 
-/** Light/dark mode and the colour theme picker. */
+/** Light/dark mode and the color theme picker. */
 @Composable
 fun AppearanceSettings(
     theme: ThemeSettings,
@@ -114,7 +114,7 @@ fun AppearanceSettings(
                 secondary = Color(theme.custom.secondary),
                 selected = selected,
                 editable = true,
-                // First tap applies the saved custom colours; tapping again while selected edits them.
+                // First tap applies the saved custom colors; tapping again while selected edits them.
                 onClick = { if (selected) editingCustom = true else onPreset(ThemeSettings.PRESET_CUSTOM) },
             )
         }
@@ -160,7 +160,7 @@ private fun ThemeChoice(
     }
 }
 
-/** A circle split diagonally between the two seed colours. */
+/** A circle split diagonally between the two seed colors. */
 @Composable
 private fun Swatch(primary: Color, secondary: Color, size: Dp, selected: Boolean) {
     val ring = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outlineVariant
@@ -201,7 +201,7 @@ private fun ColorPicker(label: String, value: Long, onChange: (Long) -> Unit) {
     // The field keeps its own text so partial input isn't overwritten while typing.
     var hexText by rememberSaveable { mutableStateOf(formatHex(value)) }
     LaunchedEffect(value) {
-        // A palette tap changed the colour; show it in the field.
+        // A palette tap changed the color; show it in the field.
         if (parseHex(hexText) != value) hexText = formatHex(value)
     }
     val invalid = parseHex(hexText) == null

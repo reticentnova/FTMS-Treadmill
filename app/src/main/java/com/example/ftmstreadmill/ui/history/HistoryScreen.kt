@@ -52,6 +52,8 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.ftmstreadmill.R
+import com.example.ftmstreadmill.ui.common.MetricValue
+import com.example.ftmstreadmill.ui.common.SettingsAction
 import com.example.ftmstreadmill.ui.common.Badge
 import com.example.ftmstreadmill.ui.common.HealthConnectButton
 import com.example.ftmstreadmill.ui.common.Units
@@ -59,7 +61,6 @@ import com.example.ftmstreadmill.ui.common.WorkoutFormat
 import com.example.ftmstreadmill.ui.common.distanceUnitLabel
 import com.example.ftmstreadmill.ui.run.SessionSegments
 import com.example.ftmstreadmill.ui.run.SessionStats
-import com.example.ftmstreadmill.ui.run.Stat
 import com.example.ftmstreadmill.ui.run.endReasonText
 import com.example.ftmstreadmill.workout.model.Session
 import java.time.Instant
@@ -72,6 +73,7 @@ import java.time.format.FormatStyle
 fun HistoryScreen(
     onOpen: (Long) -> Unit,
     onBrowseWorkouts: () -> Unit,
+    onOpenSettings: () -> Unit,
     viewModel: HistoryViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -80,7 +82,13 @@ fun HistoryScreen(
     val monthFormat = remember(locale) { DateTimeFormatter.ofPattern("LLLL yyyy", locale) }
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        topBar = { TopAppBar(title = { Text(stringResource(R.string.tab_history)) }, scrollBehavior = scrollBehavior) },
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.tab_history)) },
+                actions = { SettingsAction(onOpenSettings) },
+                scrollBehavior = scrollBehavior,
+            )
+        },
     ) { padding ->
         when {
             state.loading -> Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
@@ -113,9 +121,9 @@ private fun WeekCard(state: HistoryUiState) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.this_week), style = MaterialTheme.typography.titleMedium)
             Row(Modifier.fillMaxWidth()) {
-                Stat(stringResource(R.string.workouts_label), week.sessions.toString(), "", Modifier.weight(1f))
-                Stat(stringResource(R.string.metric_time), WorkoutFormat.approxDuration(week.activeSec), "", Modifier.weight(1f))
-                Stat(
+                MetricValue(stringResource(R.string.workouts_label), week.sessions.toString(), "", Modifier.weight(1f))
+                MetricValue(stringResource(R.string.metric_time), WorkoutFormat.approxDuration(week.activeSec), "", Modifier.weight(1f))
+                MetricValue(
                     stringResource(R.string.metric_distance),
                     Units.formatDistance(week.distanceMeters, state.imperial),
                     distanceUnitLabel(state.imperial),
@@ -190,7 +198,7 @@ fun SessionDetailScreen(sessionId: Long, onBack: () -> Unit, onStarted: () -> Un
         creationCallback = { it.create(sessionId) },
     )
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    var confirmDelete by remember { mutableStateOf(false) }
+    val deletedText = stringResource(R.string.session_deleted)
 
     Scaffold(
         topBar = {
@@ -200,7 +208,7 @@ fun SessionDetailScreen(sessionId: Long, onBack: () -> Unit, onStarted: () -> Un
                     IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) }
                 },
                 actions = {
-                    IconButton(onClick = { confirmDelete = true }, enabled = state.session != null) {
+                    IconButton(onClick = { viewModel.delete(deletedText, onBack) }, enabled = state.session != null) {
                         Icon(Icons.Default.Delete, stringResource(R.string.delete))
                     }
                 },
@@ -241,18 +249,4 @@ fun SessionDetailScreen(sessionId: Long, onBack: () -> Unit, onStarted: () -> Un
         }
     }
 
-    if (confirmDelete) {
-        AlertDialog(
-            onDismissRequest = { confirmDelete = false },
-            title = { Text(stringResource(R.string.delete_session_title)) },
-            text = { Text(stringResource(R.string.delete_session_body)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmDelete = false
-                    viewModel.delete(onBack)
-                }) { Text(stringResource(R.string.delete)) }
-            },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(stringResource(R.string.cancel)) } },
-        )
-    }
 }

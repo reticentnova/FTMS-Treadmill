@@ -73,6 +73,7 @@ class SessionDetailViewModel @AssistedInject constructor(
     private val engine: WorkoutEngine,
     private val exporter: HealthConnectExporter,
     settings: SettingsRepository,
+    private val undo: com.example.ftmstreadmill.ui.common.UndoMessages,
 ) : ViewModel() {
 
     @AssistedFactory
@@ -110,10 +111,13 @@ class SessionDetailViewModel @AssistedInject constructor(
         return true
     }
 
-    fun delete(onDone: () -> Unit) {
+    /** Deletes the session and offers Undo on the screen underneath. */
+    fun delete(message: String, onDone: () -> Unit) {
         viewModelScope.launch {
+            val session = history.get(sessionId)
             history.delete(sessionId)
             onDone()
+            if (session != null) undo.post(message) { history.insert(session) }
         }
     }
 }

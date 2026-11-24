@@ -16,7 +16,7 @@ sealed interface Route : NavKey {
 
     @Serializable data object Run : Route
     @Serializable data class SessionDetail(val sessionId: Long) : Route
-    @Serializable data object WorkoutSettings : Route
+    @Serializable data object Settings : Route
 }
 
 val Route.isTopLevel: Boolean get() = this == Route.Control || this == Route.Workouts || this == Route.History

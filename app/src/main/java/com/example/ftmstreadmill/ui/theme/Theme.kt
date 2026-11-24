@@ -3,9 +3,12 @@ package com.example.ftmstreadmill.ui.theme
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import com.example.ftmstreadmill.data.DarkMode
@@ -14,13 +17,17 @@ import com.example.ftmstreadmill.data.ThemeSettings
 import com.materialkolor.rememberDynamicColorScheme
 
 /**
- * Material 3 theme. Uses the wallpaper-based dynamic colour (available on every supported API level, 31+) unless the
- * user picked a preset or custom theme, in which case the full scheme is generated from its primary and secondary seeds.
+ * Material 3 theme. Deck (the default) is a hand-made graphite scheme; Wallpaper uses dynamic color (available on
+ * every supported API level, 31+); other presets and custom themes are generated from two seeds.
+ * The speed, incline and stop colors in [LocalFtmsColors] are the same whichever scheme applies.
  */
 @Composable
 fun FtmsTheme(theme: ThemeSettings = ThemeSettings(), content: @Composable () -> Unit) {
     val dark = theme.isDark()
-    MaterialTheme(colorScheme = rememberColorScheme(ThemePresets.colorsFor(theme), dark), content = content)
+    val scheme = if (ThemePresets.isDeck(theme)) deckColorScheme(dark) else rememberColorScheme(ThemePresets.colorsFor(theme), dark)
+    CompositionLocalProvider(LocalFtmsColors provides if (dark) DarkFtmsColors else LightFtmsColors) {
+        MaterialTheme(colorScheme = scheme, typography = FtmsTypography, shapes = FtmsShapes, content = content)
+    }
 }
 
 @Composable
@@ -38,4 +45,52 @@ fun rememberColorScheme(colors: ThemeColors?, dark: Boolean): ColorScheme {
         return if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
     }
     return rememberDynamicColorScheme(primary = Color(colors.primary), secondary = Color(colors.secondary), isDark = dark)
+}
+
+/**
+ * Deck: the dark rubber of the belt, raised deck surfaces and chalk-white text. Primary is chalk (or belt in light
+ * mode) so the speed and incline colors stay the only hues on screen.
+ */
+fun deckColorScheme(dark: Boolean): ColorScheme = if (dark) {
+    darkColorScheme(
+        primary = Color(0xFFEEF0F2), onPrimary = Color(0xFF1C2024),
+        primaryContainer = Color(0xFF353B42), onPrimaryContainer = Color(0xFFEEF0F2),
+        secondary = Color(0xFFA4ACB5), onSecondary = Color(0xFF1C2024),
+        secondaryContainer = Color(0xFF353B42), onSecondaryContainer = Color(0xFFEEF0F2),
+        tertiary = Color(0xFF5AA9FF), onTertiary = Color(0xFF0B2440),
+        tertiaryContainer = Color(0xFF1E3A5C), onTertiaryContainer = Color(0xFFD6E8FF),
+        background = Color(0xFF1C2024), onBackground = Color(0xFFEEF0F2),
+        surface = Color(0xFF1C2024), onSurface = Color(0xFFEEF0F2),
+        surfaceVariant = Color(0xFF2A2F35), onSurfaceVariant = Color(0xFFA4ACB5),
+        surfaceContainerLowest = Color(0xFF16191C), surfaceContainerLow = Color(0xFF22262B),
+        surfaceContainer = Color(0xFF2A2F35), surfaceContainerHigh = Color(0xFF30363C),
+        surfaceContainerHighest = Color(0xFF353B42),
+        surfaceBright = Color(0xFF3D444C), surfaceDim = Color(0xFF1C2024),
+        outline = Color(0xFF5B636C), outlineVariant = Color(0xFF3D444C),
+        error = Color(0xFFFF8A80), onError = Color(0xFF3B0907),
+        errorContainer = Color(0xFF5C1712), onErrorContainer = Color(0xFFFFDAD6),
+        inverseSurface = Color(0xFFEEF0F2), inverseOnSurface = Color(0xFF1C2024), inversePrimary = Color(0xFF353B42),
+        scrim = Color.Black,
+    )
+} else {
+    lightColorScheme(
+        primary = Color(0xFF1C2024), onPrimary = Color(0xFFFFFFFF),
+        primaryContainer = Color(0xFFE0E4E8), onPrimaryContainer = Color(0xFF1C2024),
+        secondary = Color(0xFF525A64), onSecondary = Color(0xFFFFFFFF),
+        secondaryContainer = Color(0xFFE0E4E8), onSecondaryContainer = Color(0xFF1C2024),
+        tertiary = Color(0xFF1B65B8), onTertiary = Color(0xFFFFFFFF),
+        tertiaryContainer = Color(0xFFD6E8FF), onTertiaryContainer = Color(0xFF0B2440),
+        background = Color(0xFFECEEF0), onBackground = Color(0xFF1C2024),
+        surface = Color(0xFFECEEF0), onSurface = Color(0xFF1C2024),
+        surfaceVariant = Color(0xFFFFFFFF), onSurfaceVariant = Color(0xFF525A64),
+        surfaceContainerLowest = Color(0xFFFFFFFF), surfaceContainerLow = Color(0xFFF5F6F7),
+        surfaceContainer = Color(0xFFFFFFFF), surfaceContainerHigh = Color(0xFFF0F2F4),
+        surfaceContainerHighest = Color(0xFFE0E4E8),
+        surfaceBright = Color(0xFFFFFFFF), surfaceDim = Color(0xFFDCE0E4),
+        outline = Color(0xFF8A929B), outlineVariant = Color(0xFFCCD2D8),
+        error = Color(0xFFB3261E), onError = Color(0xFFFFFFFF),
+        errorContainer = Color(0xFFF9DEDC), onErrorContainer = Color(0xFF410E0B),
+        inverseSurface = Color(0xFF1C2024), inverseOnSurface = Color(0xFFEEF0F2), inversePrimary = Color(0xFFEEF0F2),
+        scrim = Color.Black,
+    )
 }

@@ -60,6 +60,7 @@ class WorkoutDetailViewModel @AssistedInject constructor(
     private val controller: TreadmillController,
     private val engine: WorkoutEngine,
     private val settings: SettingsRepository,
+    private val undo: com.example.ftmstreadmill.ui.common.UndoMessages,
     @ApplicationContext private val context: Context,
 ) : ViewModel() {
 
@@ -113,11 +114,14 @@ class WorkoutDetailViewModel @AssistedInject constructor(
         return true
     }
 
-    fun delete(onDone: () -> Unit) {
+    /** Deletes the workout and offers Undo on the screen underneath. History is kept either way. */
+    fun delete(message: String, onDone: () -> Unit) {
         val id = route.savedId ?: return
         viewModelScope.launch {
+            val saved = repository.get(id)
             repository.delete(id)
             onDone()
+            if (saved != null) undo.post(message) { repository.save(null, saved.workout) }
         }
     }
 

@@ -28,13 +28,7 @@ If you denied the permission earlier, tap **Open settings** and allow *Nearby de
 2. Tap **Connect**. The **Nearby treadmills** sheet lists FTMS treadmills in range, with their signal strength.
 3. Tap your treadmill. The status card shows **Connecting…**, then **Connected**.
 
-The app remembers this treadmill and reconnects to it automatically next time. You can change that behavior from the **⋮** menu on the Treadmill tab:
-
-| Menu option | What it does |
-| --- | --- |
-| **Use miles** | Switches between mph / miles and km/h / kilometers. |
-| **Auto-reconnect** | Reconnects automatically if the connection drops or when you reopen the app. |
-| **Forget treadmill** | Clears the saved treadmill so you can pick a different one. |
+The app remembers this treadmill and reconnects to it automatically next time. To turn that off, or to forget the treadmill so you can pick a different one, open **Settings** → **Treadmill**.
 
 While you're connected, a notification shows the current speed and has **Stop belt** and **Disconnect** buttons, so you can control the treadmill without opening the app.
 
@@ -120,10 +114,11 @@ Tap **Save** when you're done. If you close the editor without saving, the app a
 
 <img src="docs/screenshots/settings.png" width="240" align="right" alt="Settings">
 
-Tap the ⚙ icon on the Workouts tab to set:
+Tap the ⚙ icon on any tab to set:
 
-- **Appearance**: light or dark mode and the app's colors. See [Themes](#themes).
+- **Treadmill**: the saved treadmill and the speed and incline range it reports, **Reconnect automatically**, and **Forget this treadmill**.
 - **Units**: miles or kilometers.
+- **Appearance**: light or dark mode and the app's colors. See [Themes](#themes).
 - **Cues** during a workout:
   - **Beeps**: a 3–2–1 countdown before each interval change.
   - **Voice announcements**: reads out each interval's speed, incline and length.
@@ -144,7 +139,8 @@ You can change the app's colors in **Settings** → **Appearance**:
 
 - **Light or dark**: **System** follows your phone's setting. **Light** and **Dark** always use that mode.
 - **Colors**: each theme is a main color and an accent color. The app works out the rest of its colors from those two, in both light and dark mode.
-  - **Wallpaper** (the default) uses colors from your phone's wallpaper.
+  - **Deck** (the default) is the app's own graphite theme. Speed is always blue and incline always amber, in every theme.
+  - **Wallpaper** uses colors from your phone's wallpaper.
   - **Ocean**, **Forest**, **Sunset**, **Grape**, **Graphite** and **Cherry** are ready-made themes.
   - **Custom** uses colors you choose.
 

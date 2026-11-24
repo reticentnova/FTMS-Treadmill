@@ -86,7 +86,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.ftmstreadmill.R
 import com.example.ftmstreadmill.ui.common.DurationEditDialog
 import com.example.ftmstreadmill.ui.common.NumberEditDialog
-import com.example.ftmstreadmill.ui.common.ProfileChart
+import com.example.ftmstreadmill.ui.common.BeltProfile
 import com.example.ftmstreadmill.ui.common.Units
 import com.example.ftmstreadmill.ui.common.ValueStepper
 import com.example.ftmstreadmill.ui.common.WorkoutFormat
@@ -175,7 +175,7 @@ fun WorkoutEditorScreen(route: Route.Editor, onClose: () -> Unit, onSaved: (Long
             Surface(tonalElevation = 1.dp) {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
                     if (plan != null && plan.segments.isNotEmpty()) {
-                        ProfileChart(plan, Modifier.fillMaxWidth().height(56.dp), description = stringResource(R.string.profile_chart_description))
+                        BeltProfile(plan, Modifier.fillMaxWidth().height(56.dp), description = stringResource(R.string.profile_chart_description))
                         Text(workoutStats(plan, imperial), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 6.dp))
                     }
                 }

@@ -72,7 +72,8 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.ftmstreadmill.R
 import com.example.ftmstreadmill.ui.common.Badge
-import com.example.ftmstreadmill.ui.common.ProfileChart
+import com.example.ftmstreadmill.ui.common.BeltProfile
+import com.example.ftmstreadmill.ui.common.MetricValue
 import com.example.ftmstreadmill.ui.common.ProgressRing
 import com.example.ftmstreadmill.ui.common.RepeatButton
 import com.example.ftmstreadmill.ui.common.Units
@@ -197,7 +198,7 @@ fun ActiveWorkoutScreen(
 @Composable
 private fun OverallProgress(run: WorkoutRunState.Active) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        ProfileChart(
+        BeltProfile(
             run.plan,
             Modifier.fillMaxWidth().height(56.dp),
             progress = run.planProgress,
@@ -396,28 +397,20 @@ private fun LiveStats(state: RunUiState, run: WorkoutRunState.Active) {
     val imperial = state.imperial
     val data = state.treadmill.data
     Row(Modifier.fillMaxWidth()) {
-        Stat(stringResource(R.string.metric_distance), Units.formatDistance(run.distanceMeters.toInt(), imperial), distanceUnitLabel(imperial), Modifier.weight(1f))
-        Stat(
+        MetricValue(stringResource(R.string.metric_distance), Units.formatDistance(run.distanceMeters.toInt(), imperial), distanceUnitLabel(imperial), Modifier.weight(1f))
+        MetricValue(
             stringResource(R.string.metric_pace),
             Units.formatPace(data.speedKmh, imperial),
             stringResource(if (imperial) R.string.unit_min_per_mi else R.string.unit_min_per_km),
             Modifier.weight(1f),
         )
-        Stat(stringResource(R.string.metric_calories), run.kcal?.toString() ?: "–", stringResource(R.string.unit_kcal), Modifier.weight(1f))
+        MetricValue(stringResource(R.string.metric_calories), run.kcal?.toString() ?: "–", stringResource(R.string.unit_kcal), Modifier.weight(1f))
         data.heartRateBpm?.let {
-            Stat(stringResource(R.string.metric_heart_rate), it.toString(), stringResource(R.string.unit_bpm), Modifier.weight(1f))
+            MetricValue(stringResource(R.string.metric_heart_rate), it.toString(), stringResource(R.string.unit_bpm), Modifier.weight(1f))
         }
     }
 }
 
-@Composable
-fun Stat(label: String, value: String, unit: String, modifier: Modifier = Modifier) {
-    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
-        if (unit.isNotEmpty()) Text(unit, style = MaterialTheme.typography.labelSmall)
-    }
-}
 
 @Composable
 private fun RunControls(

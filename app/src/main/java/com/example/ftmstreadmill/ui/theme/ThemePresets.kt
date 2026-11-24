@@ -5,11 +5,15 @@ import com.example.ftmstreadmill.R
 import com.example.ftmstreadmill.data.ThemeColors
 import com.example.ftmstreadmill.data.ThemeSettings
 
-/** A selectable theme. [colors] is null for the wallpaper-based dynamic scheme. */
-data class ThemePreset(val id: String, @StringRes val name: Int, val colors: ThemeColors?)
+/**
+ * A selectable theme. [colors] are the seed colors (also drawn as the swatch); null for the wallpaper scheme.
+ * A [fixed] preset has a hand-made scheme instead of one generated from its seeds.
+ */
+data class ThemePreset(val id: String, @StringRes val name: Int, val colors: ThemeColors?, val fixed: Boolean = false)
 
 object ThemePresets {
     val all = listOf(
+        ThemePreset(ThemeSettings.PRESET_DECK, R.string.theme_deck, ThemeColors(0xFF5AA9FF, 0xFFF2B33D), fixed = true),
         ThemePreset(ThemeSettings.PRESET_DYNAMIC, R.string.theme_dynamic, null),
         ThemePreset("ocean", R.string.theme_ocean, ThemeColors(0xFF1565C0, 0xFF00838F)),
         ThemePreset("forest", R.string.theme_forest, ThemeColors(0xFF2E7D32, 0xFF9E9D24)),
@@ -19,11 +23,15 @@ object ThemePresets {
         ThemePreset("cherry", R.string.theme_cherry, ThemeColors(0xFFC62828, 0xFFFFB300)),
     )
 
-    /** Seed colours for [theme], or null when the dynamic wallpaper scheme applies. Unknown ids fall back to dynamic. */
+    /** Seed colors for [theme], or null when the wallpaper or Deck scheme applies. */
     fun colorsFor(theme: ThemeSettings): ThemeColors? = when (theme.presetId) {
         ThemeSettings.PRESET_CUSTOM -> theme.custom
-        else -> all.firstOrNull { it.id == theme.presetId }?.colors
+        else -> all.firstOrNull { it.id == theme.presetId }?.takeUnless { it.fixed }?.colors
     }
+
+    /** True when [theme] uses the hand-made Deck scheme. Unknown ids fall back to Deck. */
+    fun isDeck(theme: ThemeSettings): Boolean = theme.presetId == ThemeSettings.PRESET_DECK ||
+        (theme.presetId != ThemeSettings.PRESET_CUSTOM && all.none { it.id == theme.presetId })
 
     /** Swatch choices offered when building a custom theme. */
     val palette = listOf(

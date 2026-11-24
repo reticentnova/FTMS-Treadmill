@@ -32,11 +32,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.ftmstreadmill.R
+import com.example.ftmstreadmill.ui.common.MetricValue
 import com.example.ftmstreadmill.health.ExportResult
 import com.example.ftmstreadmill.health.HealthConnectAvailability
 import com.example.ftmstreadmill.ui.common.Badge
 import com.example.ftmstreadmill.ui.common.HealthConnectButton
-import com.example.ftmstreadmill.ui.common.ProfileChart
+import com.example.ftmstreadmill.ui.common.BeltProfile
 import com.example.ftmstreadmill.ui.common.Units
 import com.example.ftmstreadmill.ui.common.WorkoutFormat
 import com.example.ftmstreadmill.ui.common.distanceUnitLabel
@@ -113,10 +114,10 @@ fun SessionStats(session: Session, imperial: Boolean) {
     }
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh), modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().padding(vertical = 16.dp)) {
-            Stat(stringResource(R.string.metric_time), Units.formatDuration(session.activeSec), "", Modifier.weight(1f))
-            Stat(stringResource(R.string.metric_distance), Units.formatDistance(session.distanceMeters, imperial), distanceUnitLabel(imperial), Modifier.weight(1f))
-            Stat(stringResource(R.string.avg_speed), Units.formatSpeed(avgSpeed, imperial), speedUnitLabel(imperial), Modifier.weight(1f))
-            Stat(stringResource(R.string.metric_calories), session.kcal?.toString() ?: "–", stringResource(R.string.unit_kcal), Modifier.weight(1f))
+            MetricValue(stringResource(R.string.metric_time), Units.formatDuration(session.activeSec), "", Modifier.weight(1f))
+            MetricValue(stringResource(R.string.metric_distance), Units.formatDistance(session.distanceMeters, imperial), distanceUnitLabel(imperial), Modifier.weight(1f))
+            MetricValue(stringResource(R.string.avg_speed), Units.formatSpeed(avgSpeed, imperial), speedUnitLabel(imperial), Modifier.weight(1f))
+            MetricValue(stringResource(R.string.metric_calories), session.kcal?.toString() ?: "–", stringResource(R.string.unit_kcal), Modifier.weight(1f))
         }
     }
 }
@@ -127,7 +128,7 @@ fun SessionSegments(session: Session, imperial: Boolean) {
     val plan = remember(session) { session.workout?.let(WorkoutPlan::of) }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (plan != null) {
-            ProfileChart(
+            BeltProfile(
                 plan,
                 Modifier.fillMaxWidth().height(96.dp),
                 actualSpeedsKmh = session.segments.map { it.avgSpeedKmh },

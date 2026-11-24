@@ -66,7 +66,7 @@ class SettingsRepository @Inject constructor(
                     healthConnectAutoExport = prefs[HEALTH_CONNECT_AUTO] ?: false,
                 ),
                 theme = ThemeSettings(
-                    presetId = prefs[THEME_PRESET] ?: ThemeSettings.PRESET_DYNAMIC,
+                    presetId = prefs[THEME_PRESET] ?: ThemeSettings.PRESET_DECK,
                     custom = ThemeColors(
                         primary = prefs[THEME_CUSTOM_PRIMARY] ?: ThemeSettings.DEFAULT_CUSTOM.primary,
                         secondary = prefs[THEME_CUSTOM_SECONDARY] ?: ThemeSettings.DEFAULT_CUSTOM.secondary,
@@ -124,7 +124,7 @@ class SettingsRepository @Inject constructor(
         dataStore.edit { it[THEME_PRESET] = id }
     }
 
-    /** Saves the custom colours and switches to the custom theme. */
+    /** Saves the custom colors and switches to the custom theme. */
     suspend fun setCustomThemeColors(value: ThemeColors) {
         dataStore.edit {
             it[THEME_CUSTOM_PRIMARY] = value.primary

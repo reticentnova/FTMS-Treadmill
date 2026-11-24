@@ -1,0 +1,142 @@
+package com.example.ftmstreadmill.ui.common
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import com.example.ftmstreadmill.ui.theme.Ftms
+import com.example.ftmstreadmill.ui.theme.FtmsColors
+import com.example.ftmstreadmill.workout.model.WorkoutPlan
+
+/**
+ * The workout drawn as a belt: one block per segment, as wide as its duration. Each block is an amber base whose
+ * height is the incline with a blue block stacked on it whose height is the speed, so incline lifts the belt.
+ *
+ * With [progress] (0..1) the part already run is solid and the rest faded, with a marker at "now".
+ * [actualSpeedsKmh] draws each segment's average speed as a line across its block, for history.
+ */
+@Composable
+fun BeltProfile(
+    plan: WorkoutPlan,
+    modifier: Modifier = Modifier,
+    progress: Float? = null,
+    actualSpeedsKmh: List<Double?> = emptyList(),
+    description: String? = null,
+) {
+    val colors = Ftms.colors
+    val marker = MaterialTheme.colorScheme.onSurface
+    val total = plan.totalSec.coerceAtLeast(1)
+    val maxSpeed = maxOf(plan.maxSpeedKmh, actualSpeedsKmh.filterNotNull().maxOrNull() ?: 0.0, MIN_SCALE_KMH)
+    val maxIncline = maxOf(plan.maxInclinePercent, MIN_SCALE_INCLINE)
+
+    Canvas(modifier.semantics { if (description != null) contentDescription = description }) {
+        val blocks = plan.segments.map { Block(it.durationSec.toFloat(), it.speedKmh, it.inclinePercent) }
+        val done = progress?.coerceIn(0f, 1f)?.let { size.width * it }
+        drawBelt(blocks, total.toFloat(), maxSpeed, maxIncline, colors, x0 = 0f, scale = size.width / total, doneX = done)
+        actualSpeedsKmh.forEachIndexed { i, actual ->
+            if (actual == null) return@forEachIndexed
+            val start = plan.segments.take(i).sumOf { it.durationSec } * size.width / total
+            val w = plan.segments[i].durationSec * size.width / total
+            val incH = inclineHeight(plan.segments[i].inclinePercent, maxIncline)
+            val y = size.height - incH - speedHeight(actual, maxSpeed)
+            drawLine(marker, Offset(start, y), Offset(start + w - 2.dp.toPx(), y), strokeWidth = 2.5.dp.toPx())
+        }
+        if (done != null) drawPlayhead(done, marker)
+    }
+}
+
+/** One segment of the belt: its length in seconds, speed and incline. */
+internal data class Block(val seconds: Float, val speedKmh: Double, val inclinePercent: Double)
+
+/**
+ * Draws [blocks] from [x0], [scale] pixels per second. Everything left of [doneX] is solid and the rest faded;
+ * with a null [doneX] it is all solid.
+ */
+internal fun DrawScope.drawBelt(
+    blocks: List<Block>,
+    totalSeconds: Float,
+    maxSpeed: Double,
+    maxIncline: Double,
+    colors: FtmsColors,
+    x0: Float,
+    scale: Float,
+    doneX: Float?,
+) {
+    val gap = 1.5.dp.toPx()
+    val radius = CornerRadius(2.dp.toPx())
+    var x = x0
+    blocks.forEach { b ->
+        val w = (b.seconds * scale - gap).coerceAtLeast(1f)
+        if (x + w >= 0f && x <= size.width) {
+            val incH = inclineHeight(b.inclinePercent, maxIncline)
+            val spH = speedHeight(b.speedKmh, maxSpeed)
+            val lift = if (incH > 0f) gap else 0f
+            fun draw(alpha: Float, from: Float, width: Float) {
+                if (incH > 0f) drawRoundRect(colors.incline.copy(alpha = alpha), Offset(from, size.height - incH), Size(width, incH), radius)
+                drawRoundRect(colors.speed.copy(alpha = alpha), Offset(from, size.height - incH - lift - spH), Size(width, spH), radius)
+            }
+            if (doneX == null) {
+                draw(1f, x, w)
+            } else {
+                draw(FADED, x, w)
+                val doneW = (doneX - x).coerceIn(0f, w)
+                if (doneW > 0f) draw(1f, x, doneW)
+            }
+        }
+        x += b.seconds * scale
+    }
+}
+
+private fun DrawScope.inclineHeight(incline: Double, maxIncline: Double): Float =
+    (size.height * INCLINE_SHARE * (incline / maxIncline).toFloat().coerceIn(0f, 1f))
+
+private fun DrawScope.speedHeight(speed: Double, maxSpeed: Double): Float =
+    size.height * (1 - INCLINE_SHARE) * (MIN_BAR + (1 - MIN_BAR) * (speed / maxSpeed).toFloat().coerceIn(0f, 1f)) - 2.dp.toPx()
+
+internal fun DrawScope.drawPlayhead(x: Float, color: androidx.compose.ui.graphics.Color) {
+    drawLine(color, Offset(x, 0f), Offset(x, size.height), strokeWidth = 2.dp.toPx())
+    val tri = Path().apply {
+        moveTo(x - 6.dp.toPx(), 0f)
+        lineTo(x + 6.dp.toPx(), 0f)
+        lineTo(x, 7.dp.toPx())
+        close()
+    }
+    drawPath(tri, color)
+}
+
+/** A circular countdown ring for the current interval. */
+@Composable
+fun ProgressRing(progress: Float, modifier: Modifier = Modifier, strokeWidth: Float = 10f) {
+    val track = MaterialTheme.colorScheme.surfaceContainerHighest
+    val fill = MaterialTheme.colorScheme.onSurface
+    Canvas(modifier) {
+        val stroke = strokeWidth.dp.toPx()
+        val arcSize = Size(size.minDimension - stroke, size.minDimension - stroke)
+        val topLeft = Offset((size.width - arcSize.width) / 2, (size.height - arcSize.height) / 2)
+        drawArc(track, 0f, 360f, false, topLeft, arcSize, style = Stroke(stroke))
+        // Remaining time shrinks clockwise from the top.
+        drawArc(
+            fill, -90f, 360f * (1f - progress.coerceIn(0f, 1f)), false, topLeft, arcSize,
+            style = Stroke(stroke, cap = StrokeCap.Round),
+        )
+    }
+}
+
+/** Share of the height kept for the incline base. */
+private const val INCLINE_SHARE = 0.3f
+private const val MIN_BAR = 0.18f
+private const val FADED = 0.32f
+
+/** Scales start here so an easy walk doesn't fill the whole strip. */
+internal const val MIN_SCALE_KMH = 8.0
+internal const val MIN_SCALE_INCLINE = 12.0

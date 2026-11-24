@@ -62,7 +62,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.ftmstreadmill.R
 import com.example.ftmstreadmill.data.ConnectionState
-import com.example.ftmstreadmill.ui.common.ProfileChart
+import com.example.ftmstreadmill.ui.common.BeltProfile
 import com.example.ftmstreadmill.ui.common.segmentSummary
 import com.example.ftmstreadmill.ui.nav.Route
 import com.example.ftmstreadmill.workout.io.WorkoutJson
@@ -91,7 +91,7 @@ fun WorkoutDetailScreen(
     val snackbar = remember { SnackbarHostState() }
     val resources = LocalResources.current
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
-    var confirmDelete by remember { mutableStateOf(false) }
+    val deletedText = stringResource(R.string.workout_deleted, state.workout?.name.orEmpty())
     var showBusy by remember { mutableStateOf(false) }
 
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(WorkoutJson.MIME_TYPE)) { uri ->
@@ -141,7 +141,7 @@ fun WorkoutDetailScreen(
                                         text = { Text(stringResource(R.string.delete)) },
                                         onClick = {
                                             menu = false
-                                            confirmDelete = true
+                                            viewModel.delete(deletedText, onBack)
                                         },
                                     )
                                 }
@@ -182,7 +182,7 @@ fun WorkoutDetailScreen(
                 workout.description?.let { item { Text(it, style = MaterialTheme.typography.bodyLarge) } }
                 item { Text(workoutStats(plan, state.imperial), style = MaterialTheme.typography.titleSmall) }
                 item {
-                    ProfileChart(
+                    BeltProfile(
                         plan,
                         Modifier.fillMaxWidth().height(140.dp),
                         description = stringResource(R.string.profile_chart_description),
@@ -200,20 +200,6 @@ fun WorkoutDetailScreen(
         }
     }
 
-    if (confirmDelete) {
-        AlertDialog(
-            onDismissRequest = { confirmDelete = false },
-            title = { Text(stringResource(R.string.delete_workout_title)) },
-            text = { Text(stringResource(R.string.delete_workout_body, state.workout?.name.orEmpty())) },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmDelete = false
-                    viewModel.delete(onBack)
-                }) { Text(stringResource(R.string.delete)) }
-            },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(stringResource(R.string.cancel)) } },
-        )
-    }
     if (showBusy) {
         AlertDialog(
             onDismissRequest = { showBusy = false },

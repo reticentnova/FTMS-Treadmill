@@ -62,7 +62,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.ftmstreadmill.R
-import com.example.ftmstreadmill.ui.common.ProfileChart
+import com.example.ftmstreadmill.ui.common.BeltProfile
 import com.example.ftmstreadmill.ui.common.Units
 import com.example.ftmstreadmill.ui.common.WorkoutFormat
 import com.example.ftmstreadmill.ui.common.distanceUnitLabel
@@ -272,7 +272,7 @@ fun WorkoutCard(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                ProfileChart(plan, Modifier.fillMaxWidth().height(44.dp))
+                BeltProfile(plan, Modifier.fillMaxWidth().height(44.dp))
                 Text(workoutStats(plan, imperial), style = MaterialTheme.typography.labelLarge)
             }
         }

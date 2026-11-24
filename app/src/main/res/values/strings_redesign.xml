@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Settings -->
+    <string name="settings">Settings</string>
+    <string name="settings_treadmill">Treadmill</string>
+    <string name="settings_workouts">Workouts</string>
+    <string name="settings_no_treadmill">No treadmill saved yet. Connect one from the Treadmill tab.</string>
+    <string name="settings_saved_not_connected">Saved, not connected</string>
+    <string name="settings_reported_range">Reported range</string>
+    <string name="settings_speed_range">%1$s to %2$s %3$s</string>
+    <string name="settings_incline_range">0 to %1$s %%</string>
+    <string name="settings_auto_reconnect">Reconnect automatically</string>
+    <string name="settings_auto_reconnect_desc">When the app opens and after a dropped connection</string>
+    <string name="settings_forget">Forget this treadmill</string>
+    <string name="settings_forgot">Forgot %1$s</string>
+    <string name="units_miles">Miles</string>
+    <string name="units_kilometers">Kilometers</string>
+    <string name="session_deleted">Workout deleted</string>
+</resources>
