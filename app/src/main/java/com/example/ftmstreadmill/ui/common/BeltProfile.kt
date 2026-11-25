@@ -44,7 +44,9 @@ fun BeltProfile(
         val blocks = plan.segments.map { Block(it.durationSec.toFloat(), it.speedKmh, it.inclinePercent) }
         val done = progress?.coerceIn(0f, 1f)?.let { size.width * it }
         drawBelt(blocks, total.toFloat(), maxSpeed, maxIncline, colors, x0 = 0f, scale = size.width / total, doneX = done)
-        actualSpeedsKmh.forEachIndexed { i, actual ->
+        // A session can have more segments than its saved workout (an added warmup or cooldown); the lines would
+        // land on the wrong blocks, so draw them only when the two line up.
+        if (actualSpeedsKmh.size == plan.segments.size) actualSpeedsKmh.forEachIndexed { i, actual ->
             if (actual == null) return@forEachIndexed
             val start = plan.segments.take(i).sumOf { it.durationSec } * size.width / total
             val w = plan.segments[i].durationSec * size.width / total
