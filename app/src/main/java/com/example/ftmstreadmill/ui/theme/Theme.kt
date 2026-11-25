@@ -9,7 +9,9 @@ import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import com.example.ftmstreadmill.data.DarkMode
 import com.example.ftmstreadmill.data.ThemeColors
@@ -19,13 +21,20 @@ import com.materialkolor.rememberDynamicColorScheme
 /**
  * Material 3 theme. Deck (the default) is a hand-made graphite scheme; Wallpaper uses dynamic color (available on
  * every supported API level, 31+); other presets and custom themes are generated from two seeds.
- * The speed, incline and stop colors in [LocalFtmsColors] are the same whichever scheme applies.
+ * Speed and incline in [LocalFtmsColors] follow the palette's two colors; stop red is the same in every theme.
  */
 @Composable
 fun FtmsTheme(theme: ThemeSettings = ThemeSettings(), content: @Composable () -> Unit) {
     val dark = theme.isDark()
     val scheme = if (ThemePresets.isDeck(theme)) deckColorScheme(dark) else rememberColorScheme(ThemePresets.colorsFor(theme), dark)
-    CompositionLocalProvider(LocalFtmsColors provides if (dark) DarkFtmsColors else LightFtmsColors) {
+    val seeds = ThemePresets.colorsFor(theme)
+    val meaning = when {
+        ThemePresets.isDeck(theme) -> if (dark) DarkFtmsColors else LightFtmsColors
+        seeds != null -> remember(seeds, dark) { meaningColors(seeds.primary.toInt(), seeds.secondary.toInt(), dark) }
+        // Wallpaper: its primary and tertiary, the two colors its swatch shows.
+        else -> remember(scheme, dark) { meaningColors(scheme.primary.toArgb(), scheme.tertiary.toArgb(), dark) }
+    }
+    CompositionLocalProvider(LocalFtmsColors provides meaning) {
         MaterialTheme(colorScheme = scheme, typography = FtmsTypography, shapes = FtmsShapes, content = content)
     }
 }

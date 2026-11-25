@@ -536,7 +536,7 @@ private fun IntervalCard(
     content: @Composable () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    val accent = lerp(colors.primary, colors.tertiary, (segment.incline / maxOf(maxIncline, 1.0)).toFloat().coerceIn(0f, 1f))
+    val accent = lerp(com.example.ftmstreadmill.ui.theme.Ftms.colors.speed, com.example.ftmstreadmill.ui.theme.Ftms.colors.incline, (segment.incline / maxOf(maxIncline, 1.0)).toFloat().coerceIn(0f, 1f))
     val container = if (nested) colors.surfaceContainerLow else colors.surfaceContainerLowest
     ElevatedCard(
         modifier = Modifier.fillMaxWidth().animateContentSize(),

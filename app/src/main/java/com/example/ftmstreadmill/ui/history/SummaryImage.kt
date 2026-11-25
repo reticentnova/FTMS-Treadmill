@@ -32,7 +32,8 @@ object SummaryImage {
     private const val SPEED = 0xFF5AA9FF.toInt()
     private const val INCLINE = 0xFFF2B33D.toInt()
 
-    fun render(context: Context, session: Session, imperial: Boolean): Bitmap {
+    /** [speedColor] and [inclineColor] are the theme's speed and incline colors for a dark background. */
+    fun render(context: Context, session: Session, imperial: Boolean, speedColor: Int = SPEED, inclineColor: Int = INCLINE): Bitmap {
         val bitmap = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         canvas.drawColor(BELT)
@@ -62,7 +63,7 @@ object SummaryImage {
             Triple(
                 Units.formatElevation(HistoryStats.elevationGainMeters(session.samples), imperial),
                 "${context.getString(R.string.climb)}, ${context.getString(if (imperial) R.string.unit_ft else R.string.unit_m)}",
-                INCLINE,
+                inclineColor,
             ),
         )
         val colWidth = (SIZE - 2 * pad) / 3
@@ -73,7 +74,7 @@ object SummaryImage {
         }
         avgKmh?.let {
             val speed = "${Units.formatSpeed(it, imperial)} ${context.getString(if (imperial) R.string.unit_mph else R.string.unit_kmh)}"
-            canvas.drawText(speed, pad, 640f, paint(SPEED, 56f, numbers))
+            canvas.drawText(speed, pad, 640f, paint(speedColor, 56f, numbers))
             canvas.drawText(context.getString(R.string.avg_speed), pad, 690f, paint(MUTED, 36f, body))
         }
 
@@ -92,9 +93,9 @@ object SummaryImage {
                 val incH = (stripHeight * 0.3f * (s.inclinePercent / maxIncline).coerceIn(0.0, 1.0)).toFloat()
                 val spH = (stripHeight * 0.7f * (0.18 + 0.82 * (s.speedKmh / maxSpeed).coerceIn(0.0, 1.0))).toFloat() - 4f
                 val bottom = stripTop + stripHeight
-                if (incH > 0) canvas.drawRect(x, bottom - incH, x + w - 3f, bottom, paint(INCLINE, 0f, null))
+                if (incH > 0) canvas.drawRect(x, bottom - incH, x + w - 3f, bottom, paint(inclineColor, 0f, null))
                 val top = bottom - incH - (if (incH > 0) 3f else 0f) - spH
-                canvas.drawRect(x, top, x + w - 3f, top + spH, paint(SPEED, 0f, null))
+                canvas.drawRect(x, top, x + w - 3f, top + spH, paint(speedColor, 0f, null))
                 x += w
             }
         }
@@ -103,10 +104,10 @@ object SummaryImage {
     }
 
     /** Writes the image to the cache and opens the share sheet. */
-    fun share(context: Context, session: Session, imperial: Boolean) {
+    fun share(context: Context, session: Session, imperial: Boolean, speedColor: Int = SPEED, inclineColor: Int = INCLINE) {
         val dir = File(context.cacheDir, "shared").apply { mkdirs() }
         val file = File(dir, "summary.png")
-        file.outputStream().use { render(context, session, imperial).compress(Bitmap.CompressFormat.PNG, 100, it) }
+        file.outputStream().use { render(context, session, imperial, speedColor, inclineColor).compress(Bitmap.CompressFormat.PNG, 100, it) }
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
         val send = Intent(Intent.ACTION_SEND)
             .setType("image/png")

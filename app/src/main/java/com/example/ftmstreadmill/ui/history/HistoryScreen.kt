@@ -51,6 +51,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.graphics.toArgb
 import com.example.ftmstreadmill.R
 import com.example.ftmstreadmill.ui.common.SegmentedToggle
 import androidx.compose.foundation.clickable
@@ -425,6 +426,8 @@ fun SessionDetailScreen(sessionId: Long, onBack: () -> Unit, onStarted: () -> Un
     }
 
     val shareSession = state.session
+    val imageSpeed = com.example.ftmstreadmill.ui.theme.Ftms.colors.imageSpeed.toArgb()
+    val imageIncline = com.example.ftmstreadmill.ui.theme.Ftms.colors.imageIncline.toArgb()
     if (showShare && shareSession != null) {
         ExportSheet(
             imperial = state.imperial,
@@ -435,7 +438,7 @@ fun SessionDetailScreen(sessionId: Long, onBack: () -> Unit, onStarted: () -> Un
             },
             onShareImage = {
                 showShare = false
-                SummaryImage.share(context, shareSession, state.imperial)
+                SummaryImage.share(context, shareSession, state.imperial, imageSpeed, imageIncline)
             },
             onDismiss = { showShare = false },
         )
