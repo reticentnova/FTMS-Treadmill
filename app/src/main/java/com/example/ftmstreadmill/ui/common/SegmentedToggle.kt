@@ -39,8 +39,8 @@ import androidx.compose.ui.util.lerp
 
 /**
  * The Deck segmented control: a recessed track with the chosen option as a solid chalk pill, no borders or
- * checkmarks. The track is a translucent shade darker than whatever it sits on, so its rim shows on the page,
- * on tiles and in sheets alike. The pill slides to a new option in 160 ms, like a physical switch; with system
+ * checkmarks. The track is one shade darker than both the page and the tiles, the same everywhere, so its rim
+ * shows on the page, on tiles and in sheets alike. The pill slides to a new option in 160 ms, like a physical switch; with system
  * animations off it moves instantly.
  *
  * Options share the width equally unless a label needs more, in which case that option grows and the others
@@ -56,7 +56,7 @@ fun <T> SegmentedToggle(
     val haptics = LocalHapticFeedback.current
     val colors = MaterialTheme.colorScheme
     val dark = colors.surface.luminance() < 0.5f
-    val track = Color.Black.copy(alpha = if (dark) 0.25f else 0.07f)
+    val track = if (dark) colors.surfaceContainerLowest else colors.surfaceDim
     val pill = colors.onSurface
     val index = options.indexOfFirst { it.first == selected }
 

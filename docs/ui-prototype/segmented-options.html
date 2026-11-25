@@ -10,7 +10,7 @@
 <style>
 [data-theme=dark]{
   --belt:#1C2024; --deck:#2A2F35; --deck2:#353B42; --line:#3D444C;
-  --chalk:#EEF0F2; --muted:#A4ACB5; --sunk:#15181B;
+  --chalk:#EEF0F2; --muted:#A4ACB5; --sunk:#16191C;
 }
 [data-theme=light]{
   --belt:#ECEEF0; --deck:#FFFFFF; --deck2:#E0E4E8; --line:#CCD2D8;
@@ -56,7 +56,6 @@ h1{font-size:24px;font-weight:600;margin:0 0 4px}
 /* Rims */
 .rim-now .seg{background:var(--deck)}
 .rim-a .seg{background:var(--sunk)}
-.rim-a .tile .seg{background:var(--belt)}
 .rim-b .seg{background:var(--deck);box-shadow:inset 0 0 0 1px var(--line)}
 .rim-c .seg{background:var(--deck)}
 .rim-c .tile .seg{background:var(--deck2)}
@@ -79,7 +78,7 @@ body{--dur:160ms;--ease:cubic-bezier(.2,.8,.2,1)}
   <fieldset>
     <legend>Rim</legend>
     <label><input type="radio" name="rim" value="now"> Now <small>for comparison; the rim vanishes on tiles</small></label>
-    <label><input type="radio" name="rim" value="a" checked> A. Recessed <small>track is a groove, a shade darker than its surface</small></label>
+    <label><input type="radio" name="rim" value="a" checked> A. Recessed <small>one track shade everywhere, darker than the page and the tiles</small></label>
     <label><input type="radio" name="rim" value="b"> B. Outlined <small>1 px edge on any background</small></label>
     <label><input type="radio" name="rim" value="c"> C. Raised <small>track steps a shade lighter on tiles</small></label>
   </fieldset>
