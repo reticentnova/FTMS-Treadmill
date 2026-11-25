@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Segmented control options</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+[data-theme=dark]{
+  --belt:#1C2024; --deck:#2A2F35; --deck2:#353B42; --line:#3D444C;
+  --chalk:#EEF0F2; --muted:#A4ACB5; --sunk:#15181B;
+}
+[data-theme=light]{
+  --belt:#ECEEF0; --deck:#FFFFFF; --deck2:#E0E4E8; --line:#CCD2D8;
+  --chalk:#1C2024; --muted:#525A64; --sunk:#DCE0E4;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:#30353B;color:#E6E9EC;font:400 15px/1.45 Barlow,system-ui,sans-serif;-webkit-font-smoothing:antialiased;padding:24px}
+button{font:inherit;color:inherit;cursor:pointer;background:none;border:0;padding:0}
+h1{font-size:24px;font-weight:600;margin:0 0 4px}
+.lead{color:#AEB5BC;margin:0 0 20px;max-width:70ch}
+
+/* Picker */
+.pick{display:flex;flex-wrap:wrap;gap:24px 40px;margin-bottom:24px}
+.pick fieldset{border:0;margin:0;padding:0}
+.pick legend{font-weight:600;margin-bottom:8px}
+.pick label{display:flex;gap:8px;align-items:baseline;margin:4px 0;cursor:pointer}
+.pick small{color:#AEB5BC}
+.pick input{accent-color:#5AA9FF}
+
+/* Two phones side by side */
+.cols{display:flex;flex-wrap:wrap;gap:24px}
+.screen{width:390px;background:var(--belt);color:var(--chalk);border-radius:28px;padding:20px 16px 24px}
+.screen h2{font-size:13px;font-weight:500;color:var(--muted);margin:0 0 14px}
+.h{font-size:14px;font-weight:500;color:var(--muted);margin:16px 0 6px}
+.h:first-of-type{margin-top:0}
+.tile{background:var(--deck);border-radius:12px;padding:16px;margin-top:20px}
+.tile .t{font-weight:600;font-size:17px;margin-bottom:10px}
+.row{display:flex;gap:8px}
+.row .seg{flex:1}
+
+/* The control */
+.seg{position:relative;display:flex;border-radius:12px;padding:4px;gap:2px;--n:2;--i:0}
+.seg .ind{position:absolute;top:4px;bottom:4px;left:4px;border-radius:9px;background:var(--chalk);
+  width:calc((100% - 8px - (var(--n) - 1) * 2px) / var(--n));
+  transform:translateX(calc(var(--i) * (100% + 2px)));
+  transition:transform var(--dur) var(--ease)}
+.seg button{position:relative;flex:1;min-height:40px;border-radius:9px;font-weight:500;color:var(--muted);padding:0 8px;white-space:nowrap;
+  transition:color var(--dur) var(--ease)}
+.seg button[aria-checked=true]{color:var(--belt);font-weight:600}
+.seg button:focus-visible{outline:2px solid var(--chalk);outline-offset:-2px}
+
+/* Rims */
+.rim-now .seg{background:var(--deck)}
+.rim-a .seg{background:var(--sunk)}
+.rim-a .tile .seg{background:var(--belt)}
+.rim-b .seg{background:var(--deck);box-shadow:inset 0 0 0 1px var(--line)}
+.rim-c .seg{background:var(--deck)}
+.rim-c .tile .seg{background:var(--deck2)}
+
+/* Feels */
+body{--dur:160ms;--ease:cubic-bezier(.2,.8,.2,1)}
+.feel-0{--dur:0ms}
+.feel-1{--dur:120ms}
+.feel-2{--dur:160ms}
+.feel-3{--dur:180ms}
+.slow{--slow:1}
+@media (prefers-reduced-motion:reduce){ .seg .ind,.seg button{transition:none} }
+</style>
+</head>
+<body class="rim-a feel-2">
+<h1>Segmented control options</h1>
+<p class="lead">Each phone shows the controls on the page background and inside a tile, which is where the rim disappears today. Pick a rim and a feel, then tap around. Slow motion makes the feels easier to tell apart; turn it off to judge them at real speed.</p>
+
+<div class="pick">
+  <fieldset>
+    <legend>Rim</legend>
+    <label><input type="radio" name="rim" value="now"> Now <small>for comparison; the rim vanishes on tiles</small></label>
+    <label><input type="radio" name="rim" value="a" checked> A. Recessed <small>track is a groove, a shade darker than its surface</small></label>
+    <label><input type="radio" name="rim" value="b"> B. Outlined <small>1 px edge on any background</small></label>
+    <label><input type="radio" name="rim" value="c"> C. Raised <small>track steps a shade lighter on tiles</small></label>
+  </fieldset>
+  <fieldset>
+    <legend>Slide feel</legend>
+    <label><input type="radio" name="feel" value="0"> No slide <small>for comparison</small></label>
+    <label><input type="radio" name="feel" value="1"> 1. 120 ms ease-out</label>
+    <label><input type="radio" name="feel" value="2" checked> 2. 160 ms ease-out <small>my pick</small></label>
+    <label><input type="radio" name="feel" value="3"> 3. 180 ms spring, no overshoot</label>
+  </fieldset>
+  <fieldset>
+    <legend>Viewing</legend>
+    <label><input type="checkbox" id="slow"> Slow motion (5 times slower)</label>
+  </fieldset>
+</div>
+
+<div class="cols">
+  <section class="screen" data-theme="dark"></section>
+  <section class="screen" data-theme="light"></section>
+</div>
+
+<template id="content">
+  <h2></h2>
+  <div class="h">Units</div>
+  <div class="seg" data-opts="Miles|Kilometers"></div>
+  <div class="h">Appearance</div>
+  <div class="seg" data-opts="System|Light|Dark" data-sel="1"></div>
+  <div class="tile">
+    <div class="t">Trends</div>
+    <div class="row">
+      <div class="seg" data-opts="Distance|Time" data-sel="1"></div>
+      <div class="seg" data-opts="Weeks|Months"></div>
+    </div>
+  </div>
+  <div class="tile">
+    <div class="t">Just run</div>
+    <div class="h">Goal</div>
+    <div class="seg" data-opts="None|Time|Distance"></div>
+  </div>
+</template>
+
+<script>
+// Critically damped spring, 1 - (1 + t) e^-t, as a CSS linear() easing: settles without overshoot.
+const springPts = [];
+for (let k = 0; k <= 20; k++) {
+  const x = k / 20, t = x * 7;
+  springPts.push((1 - (1 + t) * Math.exp(-t)) / (1 - 8 * Math.exp(-7)));
+}
+const spring = CSS.supports('transition-timing-function', 'linear(0, 1)')
+  ? 'linear(' + springPts.map(v => v.toFixed(4)).join(', ') + ')'
+  : 'cubic-bezier(.25,1,.35,1)';
+const ease = 'cubic-bezier(.2,.8,.2,1)';
+
+const tpl = document.getElementById('content');
+document.querySelectorAll('.screen').forEach(s => {
+  s.append(tpl.content.cloneNode(true));
+  s.querySelector('h2').textContent = s.dataset.theme === 'dark' ? 'Dark' : 'Light';
+});
+
+document.querySelectorAll('.seg').forEach(seg => {
+  const opts = seg.dataset.opts.split('|');
+  seg.setAttribute('role', 'radiogroup');
+  seg.style.setProperty('--n', opts.length);
+  const ind = document.createElement('div');
+  ind.className = 'ind';
+  seg.append(ind);
+  const select = i => {
+    seg.style.setProperty('--i', i);
+    seg.querySelectorAll('button').forEach((b, j) => b.setAttribute('aria-checked', j === i));
+  };
+  opts.forEach((label, i) => {
+    const b = document.createElement('button');
+    b.setAttribute('role', 'radio');
+    b.textContent = label;
+    b.onclick = () => select(i);
+    seg.append(b);
+  });
+  select(+(seg.dataset.sel || 0));
+});
+
+function apply() {
+  const rim = document.querySelector('[name=rim]:checked').value;
+  const feel = document.querySelector('[name=feel]:checked').value;
+  const slow = document.getElementById('slow').checked ? 5 : 1;
+  const dur = { 0: 0, 1: 120, 2: 160, 3: 180 }[feel] * slow;
+  document.body.className = 'rim-' + rim;
+  document.body.style.setProperty('--dur', dur + 'ms');
+  document.body.style.setProperty('--ease', feel === '3' ? spring : ease);
+}
+document.querySelectorAll('input').forEach(i => i.addEventListener('change', apply));
+apply();
+</script>
+</body>
+</html>

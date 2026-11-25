@@ -9,7 +9,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
 [data-theme=dark]{
-  --belt:#1C2024; --deck:#2A2F35; --deck2:#353B42; --line:#3D444C;
+  --belt:#1C2024; --deck:#2A2F35; --deck2:#353B42; --line:#3D444C; --well:rgba(0,0,0,.25);
   --chalk:#EEF0F2; --muted:#A4ACB5;
   --speed:#5AA9FF; --speed-ink:#0B2440; --speed-soft:rgba(90,169,255,.16);
   --grade:#F2B33D; --grade-ink:#3A2700; --grade-soft:rgba(242,179,61,.17);
@@ -18,7 +18,7 @@
   --scrim:rgba(0,0,0,.55); --tread:rgba(255,255,255,.045);
 }
 [data-theme=light]{
-  --belt:#ECEEF0; --deck:#FFFFFF; --deck2:#E0E4E8; --line:#CCD2D8;
+  --belt:#ECEEF0; --deck:#FFFFFF; --deck2:#E0E4E8; --line:#CCD2D8; --well:rgba(0,0,0,.07);
   --chalk:#1C2024; --muted:#525A64;
   --speed:#1B65B8; --speed-ink:#FFFFFF; --speed-soft:rgba(27,101,184,.11);
   --grade:#8F5B00; --grade-ink:#FFFFFF; --grade-soft:rgba(143,91,0,.12);
@@ -105,9 +105,12 @@ button:disabled{cursor:default}
 .grow{flex:1}
 
 /* segmented */
-.seg{display:flex;background:var(--deck);border-radius:12px;padding:4px;gap:2px}
-.seg button{flex:1;min-height:40px;border-radius:9px;font-weight:500;color:var(--muted);padding:0 8px;white-space:nowrap}
-.seg button[aria-pressed=true]{background:var(--chalk);color:var(--belt);font-weight:600}
+.seg{position:relative;display:flex;background:var(--well);border-radius:12px;padding:4px;gap:2px}
+.seg .ind{position:absolute;top:4px;bottom:4px;left:var(--x,4px);width:var(--w,0);border-radius:9px;background:var(--chalk);pointer-events:none;
+  transition:left 160ms cubic-bezier(.2,.8,.2,1),width 160ms cubic-bezier(.2,.8,.2,1)}
+.seg button{position:relative;flex:1;min-height:40px;border-radius:9px;font-weight:500;color:var(--muted);padding:0 8px;white-space:nowrap;transition:color 160ms cubic-bezier(.2,.8,.2,1)}
+.seg button[aria-pressed=true]{color:var(--belt);font-weight:600}
+@media (prefers-reduced-motion:reduce){.seg .ind,.seg button{transition:none}}
 
 /* tiles and lists */
 .tile{background:var(--deck);border-radius:12px;padding:16px}
@@ -1188,10 +1191,25 @@ function navBar(){
   const tabs = [['tread','Treadmill','gauge'],['work','Workouts','profile'],['hist','History','history']];
   return `<nav class="nav" aria-label="Tabs">${tabs.map(([k,l,i]) => `<button data-tab="${k}" ${cur===k?'aria-current="page"':''}><span class="pill">${ic(i)}</span>${l}</button>`).join('')}</nav>`;
 }
+/* One pill per segmented control that slides from where it was before this render to the chosen option. */
+function slideSegs(was){
+  phone.querySelectorAll('.seg').forEach(g => {
+    const btns = [...g.querySelectorAll('button')], i = btns.findIndex(b => b.getAttribute('aria-pressed') === 'true');
+    const ind = document.createElement('span'); ind.className = 'ind'; ind.setAttribute('aria-hidden', 'true');
+    g.prepend(ind);
+    if (i < 0) { ind.style.display = 'none'; return; }
+    const at = b => { ind.style.setProperty('--x', b.offsetLeft + 'px'); ind.style.setProperty('--w', b.offsetWidth + 'px'); };
+    const from = was[g.getAttribute('aria-label')];
+    if (from != null && from >= 0 && from !== i && btns[from]) { at(btns[from]); void ind.offsetWidth; }
+    at(btns[i]);
+  });
+}
 function render(){
   const prevScr = phone.querySelector('.scr'), keep = prevScr && lastScreen === S.screen ? prevScr.scrollTop : 0;
   const fk = focusKey(document.activeElement);
   const changed = lastScreen !== S.screen;
+  const segWas = {};
+  phone.querySelectorAll('.seg').forEach(g => { segWas[g.getAttribute('aria-label')] = [...g.querySelectorAll('button')].findIndex(b => b.getAttribute('aria-pressed') === 'true'); });
   phone.classList.toggle('is-land', S.orient === 'landscape' && S.screen === 'run');
   let body = RENDER[S.screen]();
   let sheet = '';
@@ -1200,6 +1218,7 @@ function render(){
   phone.innerHTML = statusBar() + `<div class="scr ${changed ? 'in' : ''}" ${S.locked ? 'data-locked' : ''}>${body}</div>` + nowRunning() + navBar() + sheet + toast;
   const scr = phone.querySelector('.scr'); if (!changed) scr.scrollTop = keep;
   lastScreen = S.screen;
+  slideSegs(changed ? {} : segWas);
   if (fk) { const el = [...phone.querySelectorAll('button,[tabindex],input')].find(e => focusKey(e) === fk); if (el) el.focus({preventScroll:true}); }
   renderChrome();
   if (S.screen === 'lib') { const q = document.getElementById('q'); q && q.addEventListener('input', ev => { S.query = ev.target.value; document.getElementById('wlist').innerHTML = wList(Object.keys(W).filter(id => S.libTab === 'mine' ? W[id].mine : W[id].preset), S.query.trim().toLowerCase()); }); }
