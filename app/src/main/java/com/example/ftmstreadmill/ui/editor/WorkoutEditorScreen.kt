@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -258,7 +259,6 @@ fun WorkoutEditorScreen(route: Route.Editor, onClose: () -> Unit, onSaved: (Long
                                     title = step.segment.name.ifBlank { stringResource(R.string.segment_interval_n, numbers[step.key] ?: 0) },
                                     expanded = state.expandedKey == step.key,
                                     imperial = imperial,
-                                    maxIncline = state.inclineMax,
                                     dragging = dragging,
                                     handle = handle,
                                     onToggle = { viewModel.toggleExpanded(step.key) },
@@ -283,11 +283,11 @@ fun WorkoutEditorScreen(route: Route.Editor, onClose: () -> Unit, onSaved: (Long
                 }
                 item(key = "add") {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        FilledTonalButton(onClick = viewModel::addInterval, modifier = Modifier.weight(1f).height(48.dp)) {
+                        FilledTonalButton(onClick = viewModel::addInterval, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
                             Icon(Icons.Default.Add, contentDescription = null)
                             Text(stringResource(R.string.add_interval), modifier = Modifier.padding(start = 6.dp))
                         }
-                        OutlinedButton(onClick = viewModel::addRepeat, modifier = Modifier.weight(1f).height(48.dp)) {
+                        OutlinedButton(onClick = viewModel::addRepeat, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
                             Icon(Icons.Default.Repeat, contentDescription = null)
                             Text(stringResource(R.string.add_repeat), modifier = Modifier.padding(start = 6.dp))
                         }
@@ -499,7 +499,7 @@ private fun BookendCard(
 ) {
     Card(
         modifier = Modifier.fillMaxWidth().animateContentSize(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
     ) {
         Row(
             Modifier.fillMaxWidth().clickable(enabled = enabled, onClick = onToggle).padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
@@ -513,7 +513,8 @@ private fun BookendCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Switch(checked = enabled, onCheckedChange = onEnabledChange)
+            // Named for TalkBack; the row itself expands the fields.
+            Switch(checked = enabled, onCheckedChange = onEnabledChange, modifier = Modifier.semantics { contentDescription = title })
         }
         AnimatedVisibility(enabled && expanded) {
             Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) { content() }
@@ -528,7 +529,6 @@ private fun IntervalCard(
     title: String,
     expanded: Boolean,
     imperial: Boolean,
-    maxIncline: Double,
     dragging: Boolean,
     handle: Modifier?,
     onToggle: () -> Unit,
@@ -536,12 +536,11 @@ private fun IntervalCard(
     content: @Composable () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    val accent = lerp(com.example.ftmstreadmill.ui.theme.Ftms.colors.speed, com.example.ftmstreadmill.ui.theme.Ftms.colors.incline, (segment.incline / maxOf(maxIncline, 1.0)).toFloat().coerceIn(0f, 1f))
-    val container = if (nested) colors.surfaceContainerLow else colors.surfaceContainerLowest
-    ElevatedCard(
+    // Flat tiles like the rest of the app; a shadow only while being dragged.
+    Card(
         modifier = Modifier.fillMaxWidth().animateContentSize(),
-        colors = CardDefaults.elevatedCardColors(containerColor = container),
-        elevation = CardDefaults.elevatedCardElevation(defaultElevation = if (dragging) 8.dp else if (nested) 0.dp else 1.dp),
+        colors = CardDefaults.cardColors(containerColor = colors.surfaceContainer),
+        elevation = CardDefaults.cardElevation(defaultElevation = if (dragging) 8.dp else 0.dp),
     ) {
         Row(
             Modifier.fillMaxWidth().clickable(onClick = onToggle).padding(vertical = 8.dp),
@@ -558,8 +557,7 @@ private fun IntervalCard(
             } else {
                 Spacer(Modifier.width(16.dp))
             }
-            Box(Modifier.size(10.dp).background(accent, CircleShape))
-            Column(Modifier.weight(1f).padding(start = 12.dp)) {
+            Column(Modifier.weight(1f).padding(start = 4.dp)) {
                 Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(draftSummary(segment, imperial), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
             }
@@ -593,7 +591,7 @@ private fun RepeatCard(
     Card(
         modifier = Modifier.fillMaxWidth().animateContentSize(),
         // Opaque, so SwipeToDelete's red background can't show through the card.
-        colors = CardDefaults.cardColors(containerColor = colors.secondaryContainer.copy(alpha = 0.5f).compositeOver(colors.surface)),
+        colors = CardDefaults.cardColors(containerColor = colors.surfaceContainerHigh),
         elevation = CardDefaults.cardElevation(defaultElevation = if (dragging) 8.dp else 0.dp),
     ) {
         Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -632,7 +630,6 @@ private fun RepeatCard(
                     title = segment.name.ifBlank { stringResource(R.string.segment_interval_n, firstNumber + i) },
                     expanded = state.expandedKey == segment.key,
                     imperial = state.imperial,
-                    maxIncline = state.inclineMax,
                     dragging = false,
                     handle = null,
                     onToggle = { viewModel.toggleExpanded(segment.key) },
@@ -668,7 +665,7 @@ private fun RepeatCard(
     }
 }
 
-/** "2:00 · 3.5 mph · 6%" for a draft, whose speed is already in display units. */
+/** "2:00, 3.5 mph, 6%" for a draft, whose speed is already in display units. */
 @Composable
 private fun draftSummary(segment: DraftSegment, imperial: Boolean): String = stringResource(
     R.string.segment_summary,

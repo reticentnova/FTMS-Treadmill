@@ -42,7 +42,7 @@ fun segmentTitle(segment: PlannedSegment): String = when (segment.kind) {
     SegmentKind.INTERVAL -> segment.name ?: stringResource(R.string.segment_interval_n, segment.intervalNumber ?: 0)
 }
 
-/** "2:00 · 3.5 mph · 6%" */
+/** "2:00, 3.5 mph, 6%" */
 @Composable
 fun segmentSummary(durationSec: Int, speedKmh: Double, inclinePercent: Double, imperial: Boolean): String =
     segmentSummaryFor(Units.formatDuration(durationSec), speedKmh, inclinePercent, imperial)

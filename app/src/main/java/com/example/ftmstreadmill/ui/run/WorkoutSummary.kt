@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -91,7 +92,7 @@ fun WorkoutSummary(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             TextButton(onClick = onDiscard) { Text(stringResource(R.string.discard)) }
-            Button(onClick = onDone, modifier = Modifier.weight(1f).height(52.dp)) { Text(stringResource(R.string.done)) }
+            Button(onClick = onDone, modifier = Modifier.weight(1f).heightIn(min = 52.dp)) { Text(stringResource(R.string.done)) }
         }
     }
 }
@@ -119,13 +120,17 @@ fun SessionSegments(session: Session, imperial: Boolean) {
     val plan = remember(session) { session.workout?.let(WorkoutPlan::of) }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (plan != null) {
+            // Actual speeds only line up with the plan when both have the same segments (no added warmup or cooldown).
+            val matches = session.segments.size == plan.segments.size
             BeltProfile(
                 plan,
                 Modifier.fillMaxWidth().height(96.dp),
-                actualSpeedsKmh = session.segments.map { it.avgSpeedKmh },
-                description = stringResource(R.string.planned_vs_actual_description),
+                actualSpeedsKmh = if (matches) session.segments.map { it.avgSpeedKmh } else emptyList(),
+                description = stringResource(if (matches) R.string.planned_vs_actual_description else R.string.profile_chart_description),
             )
-            Text(stringResource(R.string.planned_vs_actual_legend), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (matches) {
+                Text(stringResource(R.string.planned_vs_actual_legend), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
         if (session.segments.isEmpty()) return@Column
         Text(stringResource(R.string.segments), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))

@@ -8,7 +8,7 @@
     <string name="settings_saved_not_connected">Saved, not connected</string>
     <string name="settings_reported_range">Reported range</string>
     <string name="settings_speed_range">%1$s to %2$s %3$s</string>
-    <string name="settings_incline_range">0 to %1$s %%</string>
+    <string name="settings_incline_range">0 to %1$s%%</string>
     <string name="settings_auto_reconnect">Reconnect automatically</string>
     <string name="settings_auto_reconnect_desc">When the app opens and after a dropped connection</string>
     <string name="settings_forget">Forget this treadmill</string>
@@ -65,7 +65,7 @@
     <string name="goal">Goal</string>
     <string name="goal_none">None</string>
     <string name="goal_none_hint">Runs until you stop. Pause and Stop belt work as usual.</string>
-    <string name="just_run_starts_at">Starts at %1$s %2$s and %3$s %%.</string>
+    <string name="just_run_starts_at">Starts at %1$s %2$s and %3$s%%.</string>
     <string name="open_running">Open %1$s</string>
 
     <!-- Voice cues -->

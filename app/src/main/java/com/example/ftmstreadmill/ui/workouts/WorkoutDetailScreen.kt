@@ -233,7 +233,7 @@ private fun StartPanel(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             val connection = state.connection
-            val buttonModifier = Modifier.fillMaxWidth().height(56.dp)
+            val buttonModifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
             when {
                 state.isThisRunning -> Button(onClick = onOpenRunning, modifier = buttonModifier) {
                     Text(stringResource(R.string.open_workout), style = MaterialTheme.typography.titleMedium)
@@ -332,7 +332,7 @@ private fun SegmentRow(title: String, segment: Segment, units: SpeedUnit, imperi
             modifier = Modifier.width(84.dp),
         )
         Text(
-            "${WorkoutFormat.incline(segment.incline)} %",
+            "${WorkoutFormat.incline(segment.incline)}%",
             style = com.example.ftmstreadmill.ui.theme.Numerals.body,
             color = com.example.ftmstreadmill.ui.theme.Ftms.colors.incline,
             textAlign = androidx.compose.ui.text.style.TextAlign.End,

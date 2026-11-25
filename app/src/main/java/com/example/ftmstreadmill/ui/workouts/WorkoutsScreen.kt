@@ -138,9 +138,6 @@ fun WorkoutsScreen(
                 title = { Text(stringResource(R.string.tab_workouts)) },
                 scrollBehavior = scrollBehavior,
                 actions = {
-                    IconButton(onClick = { importLauncher.launch(IMPORT_TYPES) }) {
-                        Icon(Icons.Outlined.FileOpen, stringResource(R.string.import_workouts))
-                    }
                     IconButton(onClick = onOpenSettings) {
                         Icon(Icons.Outlined.Settings, stringResource(R.string.workout_settings))
                     }
@@ -148,6 +145,14 @@ fun WorkoutsScreen(
                     Box {
                         IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, stringResource(R.string.menu)) }
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.import_workouts)) },
+                                leadingIcon = { Icon(Icons.Outlined.FileOpen, contentDescription = null) },
+                                onClick = {
+                                    menu = false
+                                    importLauncher.launch(IMPORT_TYPES)
+                                },
+                            )
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.export_all)) },
                                 enabled = state.saved.isNotEmpty(),
