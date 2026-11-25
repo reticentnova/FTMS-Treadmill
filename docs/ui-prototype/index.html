@@ -1124,8 +1124,8 @@ function sheetExport(){
 
 /* ---------- Settings ---------- */
 const PRESETS = [['deck','Deck','conic-gradient(var(--speed) 0 50%, var(--grade) 0)'],['wall','Wallpaper','conic-gradient(#7aa2ff,#9be7c4,#ffd27a,#ff9b9b,#7aa2ff)'],
-  ['ocean','Ocean','conic-gradient(#1565C0 0 50%,#00838F 0)'],['forest','Forest','conic-gradient(#2E7D32 0 50%,#9E9D24 0)'],['sunset','Sunset','conic-gradient(#EF6C00 0 50%,#D81B60 0)'],
-  ['grape','Grape','conic-gradient(#6A1B9A 0 50%,#FFA000 0)'],['graphite','Graphite','conic-gradient(#455A64 0 50%,#00ACC1 0)'],['cherry','Cherry','conic-gradient(#C62828 0 50%,#FFB300 0)']];
+  ['hivis','Hi-vis','conic-gradient(#C6EB3A 0 50%,#3CCFE8 0)'],['trail','Trail','conic-gradient(#7FCC83 0 50%,#D9B568 0)'],['glacier','Glacier','conic-gradient(#74D7E8 0 50%,#B3A0FF 0)'],
+  ['nightrun','Night run','conic-gradient(#F27BD3 0 50%,#5EE0B5 0)'],['chalk','Chalk','conic-gradient(#EEF0F2 0 50%,#8F99A4 0)']];
 function sw(key, label, sub){
   const on = S.set[key];
   return `<button class="srow" role="switch" aria-checked="${on}" data-act="set" data-arg="${key}"><span class="tx">${label}${sub ? `<div class="sub">${sub}</div>` : ''}</span><span class="sw2"></span></button>`;

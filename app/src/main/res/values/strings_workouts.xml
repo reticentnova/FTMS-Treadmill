@@ -31,7 +31,7 @@
     <string name="segment_interval">Interval</string>
     <string name="segment_interval_n">Interval %1$d</string>
     <!-- 1 duration, 2 speed, 3 speed unit, 4 incline -->
-    <string name="segment_summary">%1$s · %2$s %3$s · %4$s%%</string>
+    <string name="segment_summary">%1$s, %2$s %3$s, %4$s%%</string>
     <string name="segments">Segments</string>
     <string name="intervals">Intervals</string>
     <string name="repeat">Repeat</string>
@@ -42,7 +42,7 @@
         <item quantity="other">%1$d intervals</item>
     </plurals>
     <string name="approx_distance">≈%1$s %2$s</string>
-    <string name="profile_chart_description">Workout profile. Taller bars are faster; darker bars are steeper.</string>
+    <string name="profile_chart_description">Workout profile. Each block is one interval: its width is the time, the upper part shows the speed and the base shows the incline.</string>
 
     <!-- Workouts list -->
     <string name="new_workout">New workout</string>
@@ -127,7 +127,7 @@
     <string name="keep_going">Keep going</string>
     <string name="no_workout_running">No workout is running.</string>
     <!-- 1 segment, 2 time left, 3 speed, 4 unit -->
-    <string name="now_running_detail">%1$s · %2$s left · %3$s %4$s</string>
+    <string name="now_running_detail">%1$s, %2$s left, %3$s %4$s</string>
     <string name="now_running_finished">Finished. Tap to see your summary.</string>
 
     <!-- Summary and history -->
@@ -139,9 +139,9 @@
     <string name="avg_speed">Avg speed</string>
     <string name="avg_value">avg %1$s %2$s</string>
     <!-- 1 duration, 2 speed, 3 unit, 4 incline -->
-    <string name="planned_line">Planned %1$s · %2$s %3$s · %4$s%%</string>
+    <string name="planned_line">Planned %1$s, %2$s %3$s, %4$s%%</string>
     <string name="planned_vs_actual_description">Planned profile with your actual average speed in each segment</string>
-    <string name="planned_vs_actual_legend">Bars: planned · Lines: your average speed</string>
+    <string name="planned_vs_actual_legend">Bars show the plan; lines show your average speed.</string>
     <string name="skipped">Skipped</string>
     <string name="completed">Completed</string>
     <string name="ended_early">Ended early</string>
@@ -164,21 +164,20 @@
     <string name="theme_colors">Colors</string>
     <string name="theme_deck">Deck</string>
     <string name="theme_dynamic">Wallpaper</string>
-    <string name="theme_ocean">Ocean</string>
-    <string name="theme_forest">Forest</string>
-    <string name="theme_sunset">Sunset</string>
-    <string name="theme_grape">Grape</string>
-    <string name="theme_graphite">Graphite</string>
-    <string name="theme_cherry">Cherry</string>
+    <string name="theme_hivis">Hi-vis</string>
+    <string name="theme_trail">Trail</string>
+    <string name="theme_glacier">Glacier</string>
+    <string name="theme_night_run">Night run</string>
+    <string name="theme_chalk">Chalk</string>
     <string name="theme_custom">Custom</string>
-    <string name="theme_custom_title">Custom theme</string>
-    <string name="theme_primary">Main color</string>
-    <string name="theme_secondary">Accent color</string>
+    <string name="theme_custom_title">Custom colors</string>
+    <string name="theme_primary">Speed color</string>
+    <string name="theme_secondary">Incline color</string>
     <string name="theme_hex">Hex</string>
     <string name="theme_hex_invalid">Use #RRGGBB</string>
     <string name="theme_preview">Preview</string>
-    <string name="theme_preview_button">Start</string>
-    <string name="theme_preview_card">Interval 2 of 6</string>
+    <string name="theme_preview_speed">Speed</string>
+    <string name="theme_preview_incline">Incline</string>
     <string name="settings_units">Units</string>
     <string name="settings_cues">Cues</string>
     <string name="cue_sound">Beeps</string>

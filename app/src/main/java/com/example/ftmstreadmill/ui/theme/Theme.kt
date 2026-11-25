@@ -19,20 +19,21 @@ import com.example.ftmstreadmill.data.ThemeSettings
 import com.materialkolor.rememberDynamicColorScheme
 
 /**
- * Material 3 theme. Deck (the default) is a hand-made graphite scheme; Wallpaper uses dynamic color (available on
- * every supported API level, 31+); other presets and custom themes are generated from two seeds.
- * Speed and incline in [LocalFtmsColors] follow the palette's two colors; stop red is the same in every theme.
+ * Material 3 theme. Every palette, including custom ones, sits on Deck's neutral graphite surfaces and only sets
+ * the speed and incline colors in [LocalFtmsColors]. Wallpaper is the exception: it uses dynamic color for
+ * everything, with speed and incline taken from its primary and tertiary. Stop red is the same in every theme.
  */
 @Composable
 fun FtmsTheme(theme: ThemeSettings = ThemeSettings(), content: @Composable () -> Unit) {
     val dark = theme.isDark()
-    val scheme = if (ThemePresets.isDeck(theme)) deckColorScheme(dark) else rememberColorScheme(ThemePresets.colorsFor(theme), dark)
-    val seeds = ThemePresets.colorsFor(theme)
+    val wallpaper = ThemePresets.isWallpaper(theme)
+    val scheme = if (wallpaper) rememberColorScheme(null, dark) else deckColorScheme(dark)
     val meaning = when {
-        ThemePresets.isDeck(theme) -> if (dark) DarkFtmsColors else LightFtmsColors
-        seeds != null -> remember(seeds, dark) { meaningColors(seeds.primary.toInt(), seeds.secondary.toInt(), dark) }
-        // Wallpaper: its primary and tertiary, the two colors its swatch shows.
-        else -> remember(scheme, dark) { meaningColors(scheme.primary.toArgb(), scheme.tertiary.toArgb(), dark) }
+        wallpaper -> remember(scheme, dark) { meaningColors(scheme.primary.toArgb(), scheme.tertiary.toArgb(), dark) }
+        theme.presetId == ThemeSettings.PRESET_CUSTOM -> remember(theme.custom, dark) {
+            meaningColors(theme.custom.primary.toInt(), theme.custom.secondary.toInt(), dark)
+        }
+        else -> ThemePresets.presetFor(theme).meaning(dark)
     }
     CompositionLocalProvider(LocalFtmsColors provides meaning) {
         MaterialTheme(colorScheme = scheme, typography = FtmsTypography, shapes = FtmsShapes, content = content)
@@ -57,8 +58,8 @@ fun rememberColorScheme(colors: ThemeColors?, dark: Boolean): ColorScheme {
 }
 
 /**
- * Deck: the dark rubber of the belt, raised deck surfaces and chalk-white text. Primary is chalk (or belt in light
- * mode) so the speed and incline colors stay the only hues on screen.
+ * Deck: the dark rubber of the belt, raised deck surfaces and chalk-white text. Primary and tertiary are chalk (or
+ * belt in light mode) so the speed, incline and stop colors stay the only hues on screen, whichever palette is on.
  */
 fun deckColorScheme(dark: Boolean): ColorScheme = if (dark) {
     darkColorScheme(
@@ -66,8 +67,8 @@ fun deckColorScheme(dark: Boolean): ColorScheme = if (dark) {
         primaryContainer = Color(0xFF353B42), onPrimaryContainer = Color(0xFFEEF0F2),
         secondary = Color(0xFFA4ACB5), onSecondary = Color(0xFF1C2024),
         secondaryContainer = Color(0xFF353B42), onSecondaryContainer = Color(0xFFEEF0F2),
-        tertiary = Color(0xFF5AA9FF), onTertiary = Color(0xFF0B2440),
-        tertiaryContainer = Color(0xFF1E3A5C), onTertiaryContainer = Color(0xFFD6E8FF),
+        tertiary = Color(0xFFEEF0F2), onTertiary = Color(0xFF1C2024),
+        tertiaryContainer = Color(0xFF3D444C), onTertiaryContainer = Color(0xFFEEF0F2),
         background = Color(0xFF1C2024), onBackground = Color(0xFFEEF0F2),
         surface = Color(0xFF1C2024), onSurface = Color(0xFFEEF0F2),
         surfaceVariant = Color(0xFF2A2F35), onSurfaceVariant = Color(0xFFA4ACB5),
@@ -87,8 +88,8 @@ fun deckColorScheme(dark: Boolean): ColorScheme = if (dark) {
         primaryContainer = Color(0xFFE0E4E8), onPrimaryContainer = Color(0xFF1C2024),
         secondary = Color(0xFF525A64), onSecondary = Color(0xFFFFFFFF),
         secondaryContainer = Color(0xFFE0E4E8), onSecondaryContainer = Color(0xFF1C2024),
-        tertiary = Color(0xFF1B65B8), onTertiary = Color(0xFFFFFFFF),
-        tertiaryContainer = Color(0xFFD6E8FF), onTertiaryContainer = Color(0xFF0B2440),
+        tertiary = Color(0xFF1C2024), onTertiary = Color(0xFFFFFFFF),
+        tertiaryContainer = Color(0xFFD5DADF), onTertiaryContainer = Color(0xFF1C2024),
         background = Color(0xFFECEEF0), onBackground = Color(0xFF1C2024),
         surface = Color(0xFFECEEF0), onSurface = Color(0xFF1C2024),
         surfaceVariant = Color(0xFFFFFFFF), onSurfaceVariant = Color(0xFF525A64),
