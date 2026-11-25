@@ -116,7 +116,10 @@ class WorkoutEngine @Inject constructor(
         var inclineIntegral: Double = 0.0,
         var inclineMs: Long = 0,
         var distance: Double = 0.0,
+        /** The user changed speed or incline in the app. */
         var adjusted: Boolean = false,
+        /** How long speed or incline differed from the plan, whoever changed it. */
+        var offPlanMs: Long = 0,
     )
 
     init {
@@ -295,6 +298,7 @@ class WorkoutEngine @Inject constructor(
         val speed = data.speedKmh
         val incline = data.inclinePercent
         segment.activeMs += dt
+        if (!start.freeRun && start.isAdjusted) segment.offPlanMs += dt
         if (speed != null) {
             segment.speedIntegral += speed * dt
             segment.speedMs += dt
@@ -402,6 +406,8 @@ class WorkoutEngine @Inject constructor(
     }
 
     private fun closeSegment(state: WorkoutRunState.Active, skipped: Boolean) {
+        // Already recorded: finish() can tick once more after the last boundary closed the final segment.
+        if (results.size > state.index) return
         val acc = segment
         results += SegmentResult(
             planned = state.current,
@@ -411,7 +417,8 @@ class WorkoutEngine @Inject constructor(
             avgSpeedKmh = if (acc.speedMs > 0) acc.speedIntegral / acc.speedMs else null,
             avgInclinePercent = if (acc.inclineMs > 0) acc.inclineIntegral / acc.inclineMs else null,
             distanceMeters = acc.distance,
-            adjusted = acc.adjusted,
+            // Changes made on the treadmill only count once they last; its own target echoes and ramps are brief.
+            adjusted = acc.adjusted || acc.offPlanMs >= EXTERNAL_ADJUST_MIN_MS,
             skipped = skipped,
         )
     }
@@ -486,7 +493,9 @@ class WorkoutEngine @Inject constructor(
 
     private suspend fun finish(reason: EndReason, sendStop: Boolean) {
         val active = _state.value as? WorkoutRunState.Active ?: return
-        if (active.phase == RunPhase.RUNNING) tick(active)
+        // Catch up on time since the last tick, unless the last boundary already closed the final segment and
+        // called us: ticking then would cross that boundary again and call finish() again.
+        if (active.phase == RunPhase.RUNNING && results.size <= active.index) tick(active)
         // tick() may already have finished the workout at the last boundary.
         val current = _state.value as? WorkoutRunState.Active ?: return
         stopClock()
@@ -587,7 +596,6 @@ class WorkoutEngine @Inject constructor(
         val commanded = lastCommandedSpeed
         if (commanded != null && near(kmh, commanded)) return
         lastCommandedSpeed = kmh
-        if (!active.freeRun) segment.adjusted = true
         _state.value = active.copy(speedOverrideKmh = kmh.takeUnless { near(it, active.current.speedKmh) })
     }
 
@@ -596,7 +604,6 @@ class WorkoutEngine @Inject constructor(
         val commanded = lastCommandedIncline
         if (commanded != null && near(percent, commanded)) return
         lastCommandedIncline = percent
-        if (!active.freeRun) segment.adjusted = true
         _state.value = active.copy(inclineOverridePercent = percent.takeUnless { near(it, active.current.inclinePercent) })
     }
 
@@ -636,6 +643,9 @@ class WorkoutEngine @Inject constructor(
         const val SAMPLE_INTERVAL_MS = 10_000L
         const val MIN_SAVED_MS = 1_000L
         private const val TOLERANCE = 0.05
+
+        /** A speed or incline set on the treadmill must last this long to mark the segment as adjusted. */
+        const val EXTERNAL_ADJUST_MIN_MS = 10_000L
         private const val DEFAULT_INCLINE_STEP = 0.5
     }
 }

@@ -372,6 +372,64 @@ class WorkoutEngineTest {
         assertFalse(session.segments.single().adjusted)
     }
 
+    @Test
+    fun `the last segment is recorded once even when time passes while finishing`() = runTest {
+        // Every clock read moves time on by a millisecond, as on a real device.
+        var drift = 0L
+        val clock = object : Clock {
+            override fun elapsedMs() = testScheduler.currentTime + drift++
+            override fun wallMs() = WALL_START + testScheduler.currentTime + drift
+        }
+        val engine = WorkoutEngine(controller, HistoryRepository(dao), clock, backgroundScope).also { runCurrent() }
+        startRunning(engine)
+        beltMoving(3.0)
+        advanceTimeBy(181_000)
+        runCurrent()
+        val session = (engine.state.value as WorkoutRunState.Finished).session
+        assertEquals(listOf("Warmup", "Fast", "Easy", "Fast", "Easy"), session.segments.map { it.planned.name })
+    }
+
+    @Test
+    fun `brief target echoes from the treadmill are not adjustments`() = runTest {
+        val engine = newEngine()
+        startRunning(engine)
+        beltMoving(3.0)
+        advanceTimeBy(5_000)
+        runCurrent()
+        // The treadmill ramps its own target and echoes it back for a moment.
+        controller.treadmillState.value = controller.treadmillState.value.copy(targetSpeedKmh = 2.4)
+        runCurrent()
+        advanceTimeBy(2_000)
+        runCurrent()
+        controller.treadmillState.value = controller.treadmillState.value.copy(targetSpeedKmh = 3.0)
+        runCurrent()
+        advanceTimeBy(60_000)
+        runCurrent()
+        engine.end()
+        runCurrent()
+        val session = (engine.state.value as WorkoutRunState.Finished).session
+        assertFalse(session.segments.first().adjusted)
+    }
+
+    @Test
+    fun `a lasting change on the treadmill is an adjustment`() = runTest {
+        val engine = newEngine()
+        startRunning(engine)
+        beltMoving(3.0)
+        advanceTimeBy(5_000)
+        runCurrent()
+        controller.treadmillState.value = controller.treadmillState.value.copy(targetSpeedKmh = 4.5)
+        runCurrent()
+        advanceTimeBy(WorkoutEngine.EXTERNAL_ADJUST_MIN_MS + 1_000)
+        runCurrent()
+        engine.skip()
+        runCurrent()
+        engine.end()
+        runCurrent()
+        val session = (engine.state.value as WorkoutRunState.Finished).session
+        assertTrue(session.segments.first().adjusted)
+    }
+
     private companion object {
         const val WALL_START = 1_700_000_000_000L
     }
