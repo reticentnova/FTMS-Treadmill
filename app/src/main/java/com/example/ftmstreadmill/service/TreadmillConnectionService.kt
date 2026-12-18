@@ -124,8 +124,14 @@ class TreadmillConnectionService : LifecycleService() {
         val intervalNumber: Int?,
         val intervalCount: Int,
         val secondsLeft: Int,
+        /** An open segment counts up instead: [secondsLeft] is then the time spent in it. */
+        val open: Boolean = false,
         val progressPermille: Int,
         val paused: Boolean,
+        /** Planned segment lengths, for the segmented Live Update bar. */
+        val segmentsSec: List<Int>,
+        /** Whole seconds of the plan done; only changes once a second. */
+        val doneSec: Int,
     )
 
     private fun WorkoutRunState.toProgress(): WorkoutProgress? {
@@ -136,9 +142,12 @@ class TreadmillConnectionService : LifecycleService() {
             kind = active.current.kind,
             intervalNumber = active.current.intervalNumber,
             intervalCount = active.plan.intervalCount,
-            secondsLeft = active.segmentRemainingSec,
+            secondsLeft = if (active.current.open) (active.segmentElapsedMs / 1000).toInt() else active.segmentRemainingSec,
+            open = active.current.open,
             progressPermille = (active.planProgress * 1000).toInt(),
             paused = active.phase == RunPhase.PAUSED,
+            segmentsSec = active.plan.segments.map { it.durationSec },
+            doneSec = active.plan.segments.take(active.index).sumOf { it.durationSec } + (active.segmentElapsedMs / 1000).toInt(),
         )
     }
 
@@ -152,7 +161,11 @@ class TreadmillConnectionService : LifecycleService() {
         return if (w.paused) {
             getString(R.string.notification_workout_paused, segment + name)
         } else {
-            getString(R.string.notification_workout_left, segment + name, Units.formatDuration(w.secondsLeft))
+            getString(
+                if (w.open) R.string.notification_workout_elapsed else R.string.notification_workout_left,
+                segment + name,
+                Units.formatDuration(w.secondsLeft),
+            )
         }
     }
 
@@ -187,7 +200,14 @@ class TreadmillConnectionService : LifecycleService() {
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .apply {
                 if (workout != null) {
-                    setProgress(1000, workout.progressPermille, false)
+                    // Android 16 Live Update: one segment per interval, time left as the status bar chip.
+                    setStyle(
+                        NotificationCompat.ProgressStyle()
+                            .setProgressSegments(workout.segmentsSec.map { NotificationCompat.ProgressStyle.Segment(it.coerceAtLeast(1)) })
+                            .setProgress(workout.doneSec),
+                    )
+                    setRequestPromotedOngoing(true)
+                    if (!workout.paused) setShortCriticalText(Units.formatDuration(workout.secondsLeft))
                     setSubText(text)
                     if (workout.paused) {
                         addAction(0, getString(R.string.resume), serviceIntent(ACTION_RESUME_WORKOUT, 3))

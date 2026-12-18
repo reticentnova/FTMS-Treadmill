@@ -3,6 +3,7 @@ package com.example.ftmstreadmill.ui.editor
 import com.example.ftmstreadmill.data.SegmentDefaults
 import com.example.ftmstreadmill.workout.model.Repeat
 import com.example.ftmstreadmill.workout.model.Segment
+import com.example.ftmstreadmill.workout.model.SegmentEnd
 import com.example.ftmstreadmill.workout.model.SpeedUnit
 import com.example.ftmstreadmill.workout.model.Workout
 import com.example.ftmstreadmill.workout.model.WorkoutStep
@@ -21,7 +22,14 @@ data class DraftSegment(
     val durationSec: Int,
     val speed: Double,
     val incline: Double,
-)
+    val ends: SegmentEnd = SegmentEnd.TIME,
+    /** Used when [ends] is DISTANCE; miles or kilometers, matching the draft's units. */
+    val distance: Double = DEFAULT_DISTANCE,
+) {
+    companion object {
+        const val DEFAULT_DISTANCE = 0.5
+    }
+}
 
 @Serializable
 sealed interface DraftStep {
@@ -76,9 +84,12 @@ data class EditorDraft(
             fun Segment.draft() = DraftSegment(
                 key = nextKey(),
                 name = name.orEmpty(),
-                durationSec = durationSec,
+                durationSec = durationSec.takeIf { it > 0 } ?: DEFAULT_SEGMENT_SEC,
                 speed = round1(units.fromKmh(workout.units.toKmh(speed))),
                 incline = incline,
+                ends = ends,
+                distance = distance?.let { round2(units.distanceFromMeters(workout.units.distanceToMeters(it))) }
+                    ?: DraftSegment.DEFAULT_DISTANCE,
             )
             return EditorDraft(
                 name = workout.name,
@@ -107,20 +118,24 @@ data class EditorDraft(
         )
 
         private const val DEFAULT_INTERVAL_KMH = 3.0 * SpeedUnit.KM_PER_MILE
+        private const val DEFAULT_SEGMENT_SEC = 120
     }
 }
 
 fun DraftSegment.toSegment() = Segment(
     name = name.trim().ifEmpty { null },
-    durationSec = durationSec,
+    durationSec = if (ends == SegmentEnd.TIME) durationSec else 0,
     speed = speed,
     incline = incline,
+    distance = if (ends == SegmentEnd.DISTANCE) distance else null,
 )
 
 fun SegmentDefaults.draft(units: SpeedUnit, key: Long) =
     DraftSegment(key, durationSec = durationSec, speed = round1(units.fromKmh(speedKmh)), incline = inclinePercent)
 
 fun round1(value: Double) = (value * 10).roundToInt() / 10.0
+
+fun round2(value: Double) = (value * 100).roundToInt() / 100.0
 
 /** Duration steps get coarser as the duration grows so long intervals don't need dozens of taps. */
 fun durationStep(current: Int, up: Boolean): Int {

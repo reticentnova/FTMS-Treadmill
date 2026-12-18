@@ -13,6 +13,7 @@ import com.example.ftmstreadmill.ftms.model.TreadmillData
 import com.example.ftmstreadmill.workout.model.EndReason
 import com.example.ftmstreadmill.workout.model.Repeat
 import com.example.ftmstreadmill.workout.model.Segment
+import com.example.ftmstreadmill.workout.model.SegmentEnd
 import com.example.ftmstreadmill.workout.model.SpeedUnit
 import com.example.ftmstreadmill.workout.model.Workout
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -306,6 +307,127 @@ class WorkoutEngineTest {
         engine.dismiss()
         runCurrent()
         assertEquals(WorkoutRunState.Idle, engine.state.value)
+    }
+
+    @Test
+    fun `a distance segment ends when the distance is covered`() = runTest {
+        val engine = newEngine()
+        val byDistance = Workout(
+            name = "Distance",
+            units = SpeedUnit.KMH,
+            intervals = listOf(Segment("Half km", speed = 6.0, distance = 0.5), Segment("Easy", 60, 4.0)),
+        )
+        engine.start(null, byDistance, countdown = false)
+        runCurrent()
+        assertEquals(SegmentEnd.DISTANCE, engine.active().current.ends)
+        assertEquals("estimate at 6 km/h", 300, engine.active().current.durationSec)
+
+        controller.treadmillState.value = controller.treadmillState.value.copy(data = TreadmillData(speedKmh = 6.0, totalDistanceMeters = 1000))
+        advanceTimeBy(1_000)
+        controller.treadmillState.value = controller.treadmillState.value.copy(data = TreadmillData(speedKmh = 6.0, totalDistanceMeters = 1400))
+        advanceTimeBy(1_000)
+        runCurrent()
+        assertEquals("400 m of 500 m", 0, engine.active().index)
+        assertEquals(100.0, engine.active().segmentRemainingMeters!!, 0.01)
+
+        controller.treadmillState.value = controller.treadmillState.value.copy(data = TreadmillData(speedKmh = 6.0, totalDistanceMeters = 1510))
+        advanceTimeBy(1_000)
+        runCurrent()
+        assertEquals(1, engine.active().index)
+        assertEquals(0.0, engine.active().segmentDistanceMeters, 0.01)
+    }
+
+    @Test
+    fun `an open segment runs until skipped and hides the total`() = runTest {
+        val engine = newEngine()
+        val open = Workout(name = "Open", units = SpeedUnit.KMH, intervals = listOf(Segment("Until I stop", speed = 5.0)))
+        engine.start(null, open, countdown = false)
+        runCurrent()
+        beltMoving(5.0)
+        assertEquals(SegmentEnd.OPEN, engine.active().current.ends)
+        assertFalse(engine.active().hasKnownEnd)
+
+        advanceTimeBy(3_600_000)
+        runCurrent()
+        assertEquals("still running after an hour", RunPhase.RUNNING, engine.active().phase)
+
+        engine.skip()
+        runCurrent()
+        val session = (engine.state.value as WorkoutRunState.Finished).session
+        assertEquals(EndReason.COMPLETED, session.endReason)
+    }
+
+    @Test
+    fun `speed changes in a free run are not adjustments`() = runTest {
+        val engine = newEngine()
+        val free = Workout(name = "Just run", units = SpeedUnit.KMH, intervals = listOf(Segment(speed = 5.0)))
+        engine.start(null, free, countdown = false, freeRun = true)
+        runCurrent()
+        beltMoving(5.0)
+        engine.setSpeed(7.0)
+        advanceTimeBy(1_000)
+        engine.skip()
+        runCurrent()
+        val session = (engine.state.value as WorkoutRunState.Finished).session
+        assertFalse(session.segments.single().adjusted)
+    }
+
+    @Test
+    fun `the last segment is recorded once even when time passes while finishing`() = runTest {
+        // Every clock read moves time on by a millisecond, as on a real device.
+        var drift = 0L
+        val clock = object : Clock {
+            override fun elapsedMs() = testScheduler.currentTime + drift++
+            override fun wallMs() = WALL_START + testScheduler.currentTime + drift
+        }
+        val engine = WorkoutEngine(controller, HistoryRepository(dao), clock, backgroundScope).also { runCurrent() }
+        startRunning(engine)
+        beltMoving(3.0)
+        advanceTimeBy(181_000)
+        runCurrent()
+        val session = (engine.state.value as WorkoutRunState.Finished).session
+        assertEquals(listOf("Warmup", "Fast", "Easy", "Fast", "Easy"), session.segments.map { it.planned.name })
+    }
+
+    @Test
+    fun `brief target echoes from the treadmill are not adjustments`() = runTest {
+        val engine = newEngine()
+        startRunning(engine)
+        beltMoving(3.0)
+        advanceTimeBy(5_000)
+        runCurrent()
+        // The treadmill ramps its own target and echoes it back for a moment.
+        controller.treadmillState.value = controller.treadmillState.value.copy(targetSpeedKmh = 2.4)
+        runCurrent()
+        advanceTimeBy(2_000)
+        runCurrent()
+        controller.treadmillState.value = controller.treadmillState.value.copy(targetSpeedKmh = 3.0)
+        runCurrent()
+        advanceTimeBy(60_000)
+        runCurrent()
+        engine.end()
+        runCurrent()
+        val session = (engine.state.value as WorkoutRunState.Finished).session
+        assertFalse(session.segments.first().adjusted)
+    }
+
+    @Test
+    fun `a lasting change on the treadmill is an adjustment`() = runTest {
+        val engine = newEngine()
+        startRunning(engine)
+        beltMoving(3.0)
+        advanceTimeBy(5_000)
+        runCurrent()
+        controller.treadmillState.value = controller.treadmillState.value.copy(targetSpeedKmh = 4.5)
+        runCurrent()
+        advanceTimeBy(WorkoutEngine.EXTERNAL_ADJUST_MIN_MS + 1_000)
+        runCurrent()
+        engine.skip()
+        runCurrent()
+        engine.end()
+        runCurrent()
+        val session = (engine.state.value as WorkoutRunState.Finished).session
+        assertTrue(session.segments.first().adjusted)
     }
 
     private companion object {

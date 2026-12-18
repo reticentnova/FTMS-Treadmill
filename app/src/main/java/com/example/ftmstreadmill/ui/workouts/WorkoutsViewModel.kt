@@ -35,6 +35,11 @@ data class WorkoutsUiState(
     val presets: List<PresetWorkout> = emptyList(),
     val imperial: Boolean = false,
     val showPresets: Boolean = false,
+    val query: String = "",
+    val sort: LibrarySort = LibrarySort.RECENT,
+    /** [saved] filtered by [query] and ordered by [sort], favorites first. */
+    val visible: List<SavedWorkout> = emptyList(),
+    val recent: List<SavedWorkout> = emptyList(),
 )
 
 sealed interface WorkoutsMessage {
@@ -56,20 +61,27 @@ class WorkoutsViewModel @Inject constructor(
 ) : ViewModel() {
 
     private val showPresets = MutableStateFlow<Boolean?>(null)
+    private val query = MutableStateFlow("")
+    private val sort = MutableStateFlow(LibrarySort.RECENT)
 
     val uiState: StateFlow<WorkoutsUiState> = combine(
-        repository.workouts,
-        flow { emit(repository.presets()) },
+        combine(repository.workouts, flow { emit(repository.presets()) }) { a, b -> a to b },
         settings.settings,
         showPresets,
-    ) { saved, presets, settings, tab ->
+        query,
+        sort,
+    ) { (saved, presets), settings, tab, q, order ->
         WorkoutsUiState(
             loading = false,
             saved = saved,
-            presets = presets,
+            presets = presets.filter { it.workout.matches(q) },
             imperial = settings.useImperialUnits,
             // Start on presets until the user has workouts of their own.
             showPresets = tab ?: saved.isEmpty(),
+            query = q,
+            sort = order,
+            visible = libraryOrder(saved, q, order),
+            recent = recentlyUsed(saved),
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), WorkoutsUiState())
 
@@ -81,6 +93,18 @@ class WorkoutsViewModel @Inject constructor(
 
     fun showPresets(value: Boolean) {
         showPresets.value = value
+    }
+
+    fun setQuery(value: String) {
+        query.value = value
+    }
+
+    fun setSort(value: LibrarySort) {
+        sort.value = value
+    }
+
+    fun toggleFavorite(item: SavedWorkout) {
+        viewModelScope.launch { repository.setFavorite(item.id, !item.favorite) }
     }
 
     fun delete(item: SavedWorkout) {

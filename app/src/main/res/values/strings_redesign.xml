@@ -1,0 +1,162 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Settings -->
+    <string name="settings">Settings</string>
+    <string name="settings_treadmill">Treadmill</string>
+    <string name="settings_workouts">Workouts</string>
+    <string name="settings_no_treadmill">No treadmill saved yet. Connect one from the Treadmill tab.</string>
+    <string name="settings_saved_not_connected">Saved, not connected</string>
+    <string name="settings_reported_range">Reported range</string>
+    <string name="settings_speed_range">%1$s to %2$s %3$s</string>
+    <string name="settings_incline_range">0 to %1$s%%</string>
+    <string name="settings_auto_reconnect">Reconnect automatically</string>
+    <string name="settings_auto_reconnect_desc">When the app opens and after a dropped connection</string>
+    <string name="settings_forget">Forget this treadmill</string>
+    <string name="settings_forgot">Forgot %1$s</string>
+    <string name="units_miles">Miles</string>
+    <string name="units_kilometers">Kilometers</string>
+    <string name="session_deleted">Workout deleted</string>
+
+    <!-- Treadmill tab -->
+    <string name="find_treadmill_title">Find your treadmill</string>
+    <string name="find_treadmill_body">Allow Nearby devices so the app can find your treadmill over Bluetooth. It doesn\'t use your location.</string>
+    <string name="allow_nearby_devices">Allow nearby devices</string>
+    <string name="open_app_settings">Open app settings</string>
+    <string name="last_used">Last used: %1$s</string>
+    <string name="choose_another">Choose another</string>
+    <string name="connecting_ellipsis">Connecting…</string>
+    <string name="status_connected_suffix">connected</string>
+    <string name="control_empty">Speed, incline and controls appear once a treadmill connects.</string>
+    <string name="target">Target</string>
+    <string name="belt_not_moving">The belt isn\'t moving</string>
+    <string name="notif_card_title">Allow notifications</string>
+    <string name="notif_card_body">See time left and stop the belt from the lock screen while a workout runs.</string>
+    <string name="allow">Allow</string>
+    <string name="not_now">Not now</string>
+    <string name="set_speed_to">Set speed to %1$s %2$s</string>
+    <string name="set_incline_to">Set incline to %1$s percent</string>
+    <string name="picker_last_used">Last used, %1$s</string>
+    <string name="picker_tip">Don\'t see yours? Turn the treadmill on and close other apps that are connected to it.</string>
+    <string name="signal_strength">Signal %1$d of 4</string>
+
+    <!-- Shortcuts -->
+    <string name="settings_shortcuts">Shortcuts</string>
+    <string name="shortcuts_speed_note">Speed shortcuts are kept separately for %1$s.</string>
+    <string name="edit_speed_shortcuts">Speed shortcuts</string>
+    <string name="edit_incline_shortcuts">Incline shortcuts</string>
+    <string name="shortcut_n">Shortcut %1$d</string>
+
+    <!-- Live Update notification -->
+    <string name="notification_left_short">%1$s left</string>
+    <string name="notification_workout_elapsed">%1$s · %2$s</string>
+
+    <!-- Segment types -->
+    <string name="until_skipped">Until skipped</string>
+    <string name="ends_after">Ends after</string>
+    <string name="ends_time">Time</string>
+    <string name="ends_distance">Distance</string>
+    <string name="ends_skip">When I skip</string>
+    <string name="ends_skip_hint">Runs until you tap Skip on the run screen.</string>
+    <string name="distance_estimate">≈ %1$s at this speed</string>
+
+    <!-- Just run -->
+    <string name="just_run">Just run</string>
+    <string name="just_run_body">Recorded to History like any workout.</string>
+    <string name="goal">Goal</string>
+    <string name="goal_none">None</string>
+    <string name="goal_none_hint">Runs until you stop. Pause and Stop belt work as usual.</string>
+    <string name="just_run_starts_at">Starts at %1$s %2$s and %3$s%%.</string>
+    <string name="open_running">Open %1$s</string>
+
+    <!-- Voice cues -->
+    <string name="cue_open">as long as you like</string>
+    <string name="cue_distance_mi">%1$s miles</string>
+    <string name="cue_distance_km">%1$s kilometers</string>
+
+    <!-- Run screen -->
+    <string name="run_elapsed">Elapsed</string>
+    <string name="run_remaining">Remaining</string>
+    <string name="planned_value">Planned %1$s</string>
+    <string name="as_planned">As planned</string>
+    <string name="up_next_line">Up next: %1$s</string>
+    <string name="last_interval">Last interval</string>
+    <string name="left_in_interval">left in this interval</string>
+    <string name="elapsed_label">elapsed</string>
+    <string name="distance_left">%1$s left</string>
+    <string name="glanceable_view">Glanceable view</string>
+    <string name="standard_view">Standard view</string>
+    <string name="lock_controls">Lock controls</string>
+    <string name="hold_to_unlock">Hold to unlock controls</string>
+    <string name="controls_locked">Controls locked. Pause still works. Hold the lock to unlock.</string>
+    <string name="controls_unlocked">Controls unlocked</string>
+    <string name="stop_workout">Stop</string>
+    <string name="skip">Skip</string>
+    <string name="belt_profile_description">Workout profile, %1$d percent done</string>
+
+    <!-- Library -->
+    <string name="open_ended">Open-ended</string>
+    <string name="search_workouts">Search workouts</string>
+    <string name="clear_search">Clear search</string>
+    <string name="no_matches">No workouts match “%1$s”.</string>
+    <string name="recently_used">Recently used</string>
+    <string name="all_workouts">All workouts</string>
+    <string name="sort_recent">Recent</string>
+    <string name="sort_name">Name</string>
+    <string name="sort_duration">Duration</string>
+    <string name="sort_by">Sort by %1$s</string>
+    <string name="favorite_workout">Favorite %1$s</string>
+
+    <!-- History -->
+    <string name="avg_pace">Avg pace</string>
+    <string name="climb">Climb</string>
+    <string name="unit_ft">ft</string>
+    <string name="unit_m">m</string>
+    <string name="chart_description">Speed and incline over time</string>
+    <string name="chart_minutes">%1$d min</string>
+    <string name="split_mile">Mile %1$d</string>
+    <string name="split_km">Kilometer %1$d</string>
+    <string name="speed_and_incline">Speed and incline</string>
+    <string name="splits">Splits</string>
+    <string name="trends">Trends</string>
+    <string name="weeks">Weeks</string>
+    <string name="months">Months</string>
+    <string name="records">Records</string>
+    <string name="record_longest">Longest</string>
+    <string name="record_farthest">Farthest</string>
+    <string name="record_fastest_mile">Fastest mile</string>
+    <string name="record_fastest_3mi">Fastest 3 miles</string>
+    <string name="record_fastest_km">Fastest 1 km</string>
+    <string name="record_fastest_5km">Fastest 5 km</string>
+    <string name="week_goal_progress">%1$d of %2$d workouts</string>
+    <string name="week_totals">%1$s and %2$s %3$s</string>
+    <string name="streak_weeks">%1$d-week streak</string>
+    <string name="per_week">%1$s per week</string>
+    <string name="per_month">%1$s per month</string>
+    <string name="hours">hours</string>
+    <string name="this_week_short">Now</string>
+    <string name="weekly_goal">Weekly goal</string>
+    <string name="weekly_goal_value">%1$d workouts</string>
+    <string name="fewer_workouts">Fewer workouts</string>
+    <string name="more_workouts">More workouts</string>
+    <string name="trends_description">%1$s by %2$s, current period last</string>
+
+    <!-- Export, share, backup -->
+    <string name="export_or_share">Export or share</string>
+    <string name="export_tcx">Export as TCX</string>
+    <string name="export_tcx_desc">For Strava, Garmin Connect and most apps</string>
+    <string name="export_fit">Export as FIT</string>
+    <string name="export_fit_desc">For Garmin and Zwift</string>
+    <string name="export_csv">Export as CSV</string>
+    <string name="export_csv_desc_imperial">Samples in mph and miles, for spreadsheets</string>
+    <string name="export_csv_desc_metric">Samples in km/h and kilometers, for spreadsheets</string>
+    <string name="share_image">Share summary image</string>
+    <string name="share_image_desc">A picture of this workout for messages and social apps</string>
+    <string name="settings_backup">Backup</string>
+    <string name="backup_desc">History and workouts in one file you can keep or move to a new phone</string>
+    <string name="back_up">Back up</string>
+    <string name="restore">Restore</string>
+    <string name="backup_saved">Backup saved</string>
+    <string name="backup_failed">The backup couldn\'t be saved.</string>
+    <string name="restored">Restored %1$d workouts and %2$d history entries</string>
+    <string name="restore_failed">The backup couldn\'t be read.</string>
+</resources>

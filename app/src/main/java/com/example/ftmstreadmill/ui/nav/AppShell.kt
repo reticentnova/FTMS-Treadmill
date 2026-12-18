@@ -29,6 +29,9 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
+import androidx.compose.material3.adaptive.navigation3.ListDetailSceneStrategy
+import androidx.compose.material3.adaptive.navigation3.rememberListDetailSceneStrategy
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.material3.adaptive.navigationsuite.rememberNavigationSuiteScaffoldState
 import androidx.compose.runtime.Composable
@@ -56,7 +59,7 @@ import com.example.ftmstreadmill.ui.editor.WorkoutEditorScreen
 import com.example.ftmstreadmill.ui.history.HistoryScreen
 import com.example.ftmstreadmill.ui.history.SessionDetailScreen
 import com.example.ftmstreadmill.ui.run.ActiveWorkoutScreen
-import com.example.ftmstreadmill.ui.settings.WorkoutSettingsScreen
+import com.example.ftmstreadmill.ui.settings.SettingsScreen
 import com.example.ftmstreadmill.ui.workouts.WorkoutDetailScreen
 import com.example.ftmstreadmill.ui.workouts.WorkoutsScreen
 import com.example.ftmstreadmill.workout.RunPhase
@@ -74,6 +77,7 @@ private val tabs = listOf(
  * Top-level layout: an adaptive navigation bar (rail on wide screens) for the three tabs, hidden on
  * full-screen destinations, plus a "now running" bar while a workout is active.
  */
+@OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Composable
 fun AppShell(appViewModel: AppViewModel) {
     val backStack = rememberNavBackStack(Route.Control)
@@ -87,6 +91,14 @@ fun AppShell(appViewModel: AppViewModel) {
 
     LaunchedEffect(showNavigation) { if (showNavigation) suiteState.show() else suiteState.hide() }
 
+    val undoLabel = stringResource(R.string.undo)
+    LaunchedEffect(appViewModel) {
+        appViewModel.undoEvents.collect { event ->
+            val result = snackbar.showSnackbar(event.message, undoLabel, withDismissAction = true)
+            if (result == androidx.compose.material3.SnackbarResult.ActionPerformed) appViewModel.runUndo(event)
+        }
+    }
+
     val importedText = importMessages()
     LaunchedEffect(appViewModel) {
         appViewModel.imports.collect { result ->
@@ -94,6 +106,8 @@ fun AppShell(appViewModel: AppViewModel) {
             snackbar.showSnackbar(importedText(result))
         }
     }
+
+    val listDetail = rememberListDetailSceneStrategy<androidx.navigation3.runtime.NavKey>()
 
     NavigationSuiteScaffold(
         navigationSuiteItems = {
@@ -120,22 +134,24 @@ fun AppShell(appViewModel: AppViewModel) {
                     NavDisplay(
                         backStack = backStack,
                         onBack = navigator::back,
+                        // Wide windows show Workouts + detail and History + session side by side.
+                        sceneStrategies = listOf(listDetail),
                         entryDecorators = listOf(
                             rememberSaveableStateHolderNavEntryDecorator(),
                             rememberViewModelStoreNavEntryDecorator(),
                         ),
                         entryProvider = entryProvider {
-                            entry<Route.Control> { ControlScreen() }
-                            entry<Route.Workouts> {
+                            entry<Route.Control> { ControlScreen(onOpenSettings = { navigator.push(Route.Settings) }, onBrowseWorkouts = { navigator.selectTab(Route.Workouts) }, onOpenRun = navigator::openRun) }
+                            entry<Route.Workouts>(metadata = ListDetailSceneStrategy.listPane()) {
                                 WorkoutsScreen(
                                     onOpenSaved = { navigator.push(Route.WorkoutDetail(savedId = it)) },
                                     onOpenPreset = { navigator.push(Route.WorkoutDetail(presetId = it)) },
                                     onNewWorkout = { navigator.push(Route.Editor()) },
                                     onEdit = { navigator.push(Route.Editor(workoutId = it)) },
-                                    onOpenSettings = { navigator.push(Route.WorkoutSettings) },
+                                    onOpenSettings = { navigator.push(Route.Settings) },
                                 )
                             }
-                            entry<Route.WorkoutDetail> { key ->
+                            entry<Route.WorkoutDetail>(metadata = ListDetailSceneStrategy.detailPane()) { key ->
                                 WorkoutDetailScreen(
                                     route = key,
                                     onBack = navigator::back,
@@ -160,20 +176,21 @@ fun AppShell(appViewModel: AppViewModel) {
                                     onDone = navigator::back,
                                 )
                             }
-                            entry<Route.History> {
+                            entry<Route.History>(metadata = ListDetailSceneStrategy.listPane()) {
                                 HistoryScreen(
                                     onOpen = { navigator.push(Route.SessionDetail(it)) },
                                     onBrowseWorkouts = { navigator.selectTab(Route.Workouts) },
+                                    onOpenSettings = { navigator.push(Route.Settings) },
                                 )
                             }
-                            entry<Route.SessionDetail> { key ->
+                            entry<Route.SessionDetail>(metadata = ListDetailSceneStrategy.detailPane()) { key ->
                                 SessionDetailScreen(
                                     sessionId = key.sessionId,
                                     onBack = navigator::back,
                                     onStarted = navigator::openRun,
                                 )
                             }
-                            entry<Route.WorkoutSettings> { WorkoutSettingsScreen(onBack = navigator::back) }
+                            entry<Route.Settings> { SettingsScreen(onBack = navigator::back) }
                         },
                     )
                 }

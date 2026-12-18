@@ -24,16 +24,10 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -59,6 +53,10 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.ftmstreadmill.R
+import androidx.compose.foundation.layout.height
+import com.example.ftmstreadmill.ui.theme.meaningColors
+import com.example.ftmstreadmill.ui.theme.deckColorScheme
+import com.example.ftmstreadmill.ui.common.SegmentedToggle
 import com.example.ftmstreadmill.data.DarkMode
 import com.example.ftmstreadmill.data.ThemeColors
 import com.example.ftmstreadmill.data.ThemeSettings
@@ -67,7 +65,7 @@ import com.example.ftmstreadmill.ui.theme.isDark
 import com.example.ftmstreadmill.ui.theme.rememberColorScheme
 import java.util.Locale
 
-/** Light/dark mode and the colour theme picker. */
+/** Light/dark mode and the color theme picker. */
 @Composable
 fun AppearanceSettings(
     theme: ThemeSettings,
@@ -83,25 +81,20 @@ fun AppearanceSettings(
         DarkMode.LIGHT to R.string.theme_mode_light,
         DarkMode.DARK to R.string.theme_mode_dark,
     )
-    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-        modes.forEachIndexed { index, (mode, label) ->
-            SegmentedButton(
-                selected = theme.darkMode == mode,
-                onClick = { onDarkMode(mode) },
-                shape = SegmentedButtonDefaults.itemShape(index, modes.size),
-            ) { Text(stringResource(label)) }
-        }
-    }
+    SegmentedToggle(modes.map { (mode, label) -> mode to stringResource(label) }, theme.darkMode, onDarkMode, Modifier.fillMaxWidth())
 
     Text(stringResource(R.string.theme_colors), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = 8.dp))
-    // The wallpaper swatch shows what the wallpaper scheme currently resolves to.
-    val wallpaper = rememberColorScheme(null, theme.isDark())
+    // Each swatch shows the speed and incline colors you'd get in the current mode. The wallpaper swatch shows what
+    // the wallpaper scheme currently resolves to: its primary (speed) and tertiary (incline).
+    val dark = theme.isDark()
+    val wallpaper = rememberColorScheme(null, dark)
     LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         items(ThemePresets.all, key = { it.id }) { preset ->
+            val pair = if (dark) preset.dark else preset.light
             ThemeChoice(
                 name = stringResource(preset.name),
-                primary = preset.colors?.let { Color(it.primary) } ?: wallpaper.primary,
-                secondary = preset.colors?.let { Color(it.secondary) } ?: wallpaper.secondary,
+                primary = pair?.let { Color(it.primary) } ?: wallpaper.primary,
+                secondary = pair?.let { Color(it.secondary) } ?: wallpaper.tertiary,
                 selected = theme.presetId == preset.id,
                 onClick = { onPreset(preset.id) },
             )
@@ -114,7 +107,7 @@ fun AppearanceSettings(
                 secondary = Color(theme.custom.secondary),
                 selected = selected,
                 editable = true,
-                // First tap applies the saved custom colours; tapping again while selected edits them.
+                // First tap applies the saved custom colors; tapping again while selected edits them.
                 onClick = { if (selected) editingCustom = true else onPreset(ThemeSettings.PRESET_CUSTOM) },
             )
         }
@@ -160,7 +153,7 @@ private fun ThemeChoice(
     }
 }
 
-/** A circle split diagonally between the two seed colours. */
+/** A circle split diagonally between the two seed colors. */
 @Composable
 private fun Swatch(primary: Color, secondary: Color, size: Dp, selected: Boolean) {
     val ring = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outlineVariant
@@ -201,7 +194,7 @@ private fun ColorPicker(label: String, value: Long, onChange: (Long) -> Unit) {
     // The field keeps its own text so partial input isn't overwritten while typing.
     var hexText by rememberSaveable { mutableStateOf(formatHex(value)) }
     LaunchedEffect(value) {
-        // A palette tap changed the colour; show it in the field.
+        // A palette tap changed the color; show it in the field.
         if (parseHex(hexText) != value) hexText = formatHex(value)
     }
     val invalid = parseHex(hexText) == null
@@ -246,28 +239,27 @@ private fun ColorPicker(label: String, value: Long, onChange: (Long) -> Unit) {
     }
 }
 
-/** A few typical components drawn with the generated scheme, so the user can judge it before saving. */
+/** The speed and incline colors this custom palette gives, on the app's own surfaces, before saving. */
 @Composable
 private fun ThemePreview(colors: ThemeColors, dark: Boolean) {
+    val meaning = remember(colors, dark) { meaningColors(colors.primary.toInt(), colors.secondary.toInt(), dark) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(stringResource(R.string.theme_preview), style = MaterialTheme.typography.titleSmall)
-        MaterialTheme(colorScheme = rememberColorScheme(colors, dark)) {
-            Surface(color = MaterialTheme.colorScheme.surface, shape = MaterialTheme.shapes.medium) {
-                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Card(
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(
-                            stringResource(R.string.theme_preview_card),
-                            style = MaterialTheme.typography.titleMedium,
-                            modifier = Modifier.padding(12.dp),
-                        )
+        MaterialTheme(colorScheme = deckColorScheme(dark)) {
+            Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = MaterialTheme.shapes.medium) {
+                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        Text(stringResource(R.string.theme_preview_speed), color = meaning.speed, style = MaterialTheme.typography.titleMedium)
+                        Text(stringResource(R.string.theme_preview_incline), color = meaning.incline, style = MaterialTheme.typography.titleMedium)
                     }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Button(onClick = {}) { Text(stringResource(R.string.theme_preview_button)) }
-                        Spacer(Modifier.weight(1f))
-                        Switch(checked = true, onCheckedChange = null)
+                    // A small belt: speed blocks stacked on incline bases.
+                    Row(Modifier.fillMaxWidth().height(48.dp), horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.Bottom) {
+                        listOf(0.45f to 0.1f, 0.6f to 0.3f, 0.8f to 0.2f, 0.55f to 0.5f, 0.7f to 0.15f).forEach { (speed, incline) ->
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Box(Modifier.fillMaxWidth().height(36.dp * speed).clip(MaterialTheme.shapes.extraSmall).background(meaning.speed))
+                                Box(Modifier.fillMaxWidth().height(12.dp * incline / 0.5f).clip(MaterialTheme.shapes.extraSmall).background(meaning.incline))
+                            }
+                        }
                     }
                 }
             }

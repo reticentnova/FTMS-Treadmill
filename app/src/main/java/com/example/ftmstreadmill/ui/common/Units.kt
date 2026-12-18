@@ -5,6 +5,7 @@ import java.util.Locale
 /** Unit conversion and formatting for display. The data layer always uses metric. */
 object Units {
     private const val KM_PER_MILE = 1.609344
+    private const val FEET_PER_METER = 3.28084
 
     fun speedToDisplay(kmh: Double, imperial: Boolean) = if (imperial) kmh / KM_PER_MILE else kmh
 
@@ -33,6 +34,12 @@ object Units {
         val m = seconds % 3600 / 60
         val s = seconds % 60
         return if (h > 0) "%d:%02d:%02d".format(h, m, s) else "%d:%02d".format(m, s)
+    }
+
+    /** Climb in feet or meters, whole numbers. */
+    fun formatElevation(meters: Double?, imperial: Boolean): String {
+        meters ?: return "–"
+        return Math.round(if (imperial) meters * FEET_PER_METER else meters).toString()
     }
 
     fun formatIncline(percent: Double?): String =

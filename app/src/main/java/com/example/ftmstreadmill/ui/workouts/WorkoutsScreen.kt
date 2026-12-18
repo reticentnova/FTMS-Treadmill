@@ -34,9 +34,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
@@ -62,7 +59,17 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.ftmstreadmill.R
-import com.example.ftmstreadmill.ui.common.ProfileChart
+import com.example.ftmstreadmill.ui.common.SegmentedToggle
+import com.example.ftmstreadmill.data.SavedWorkout
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.outlined.StarBorder
+import androidx.compose.material.icons.filled.Star
+import com.example.ftmstreadmill.ui.common.BeltProfile
 import com.example.ftmstreadmill.ui.common.Units
 import com.example.ftmstreadmill.ui.common.WorkoutFormat
 import com.example.ftmstreadmill.ui.common.distanceUnitLabel
@@ -131,9 +138,6 @@ fun WorkoutsScreen(
                 title = { Text(stringResource(R.string.tab_workouts)) },
                 scrollBehavior = scrollBehavior,
                 actions = {
-                    IconButton(onClick = { importLauncher.launch(IMPORT_TYPES) }) {
-                        Icon(Icons.Outlined.FileOpen, stringResource(R.string.import_workouts))
-                    }
                     IconButton(onClick = onOpenSettings) {
                         Icon(Icons.Outlined.Settings, stringResource(R.string.workout_settings))
                     }
@@ -141,6 +145,14 @@ fun WorkoutsScreen(
                     Box {
                         IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, stringResource(R.string.menu)) }
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.import_workouts)) },
+                                leadingIcon = { Icon(Icons.Outlined.FileOpen, contentDescription = null) },
+                                onClick = {
+                                    menu = false
+                                    importLauncher.launch(IMPORT_TYPES)
+                                },
+                            )
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.export_all)) },
                                 enabled = state.saved.isNotEmpty(),
@@ -165,17 +177,15 @@ fun WorkoutsScreen(
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
-                SegmentedButton(
-                    selected = !state.showPresets,
-                    onClick = { viewModel.showPresets(false) },
-                    shape = SegmentedButtonDefaults.itemShape(0, 2),
-                ) { Text(stringResource(R.string.my_workouts_count, state.saved.size)) }
-                SegmentedButton(
-                    selected = state.showPresets,
-                    onClick = { viewModel.showPresets(true) },
-                    shape = SegmentedButtonDefaults.itemShape(1, 2),
-                ) { Text(stringResource(R.string.presets)) }
+            SearchField(state.query, viewModel::setQuery, Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp))
+            Row(Modifier.padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            SegmentedToggle(
+                listOf(false to stringResource(R.string.my_workouts_count, state.saved.size), true to stringResource(R.string.presets)),
+                state.showPresets,
+                viewModel::showPresets,
+                Modifier.weight(1f),
+            )
+            if (!state.showPresets) SortButton(state.sort, viewModel::setSort)
             }
             when {
                 state.loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
@@ -202,12 +212,23 @@ fun WorkoutsScreen(
                     }
                 }
                 state.saved.isEmpty() -> EmptyWorkouts(onCreate = onNewWorkout, onBrowsePresets = { viewModel.showPresets(true) })
+                state.visible.isEmpty() -> NoMatches(state.query) { viewModel.setQuery("") }
                 else -> WorkoutList {
-                    items(state.saved, key = { it.id }) { item ->
+                    if (state.query.isBlank() && state.recent.isNotEmpty()) {
+                        item(key = "recent") {
+                            RecentRow(state.recent, onOpen = onOpenSaved)
+                        }
+                        item(key = "all") {
+                            Text(stringResource(R.string.all_workouts), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp))
+                        }
+                    }
+                    items(state.visible, key = { it.id }) { item ->
                         WorkoutCard(
                             workout = item.workout,
                             imperial = state.imperial,
                             onClick = { onOpenSaved(item.id) },
+                            favorite = item.favorite,
+                            onFavorite = { viewModel.toggleFavorite(item) },
                             menu = { close ->
                                 DropdownMenuItem(text = { Text(stringResource(R.string.edit)) }, onClick = { close(); onEdit(item.id) })
                                 DropdownMenuItem(
@@ -242,9 +263,15 @@ fun WorkoutCard(
     imperial: Boolean,
     onClick: () -> Unit,
     menu: @Composable (close: () -> Unit) -> Unit,
+    favorite: Boolean? = null,
+    onFavorite: () -> Unit = {},
 ) {
     val plan = remember(workout) { WorkoutPlan.of(workout) }
-    ElevatedCard(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+    androidx.compose.material3.Card(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+    ) {
         Column(Modifier.padding(start = 16.dp, bottom = 16.dp, end = 4.dp, top = 4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
@@ -254,6 +281,14 @@ fun WorkoutCard(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
+                if (favorite != null) {
+                    androidx.compose.material3.IconToggleButton(checked = favorite, onCheckedChange = { onFavorite() }) {
+                        Icon(
+                            if (favorite) Icons.Filled.Star else Icons.Outlined.StarBorder,
+                            stringResource(R.string.favorite_workout, workout.name),
+                        )
+                    }
+                }
                 var expanded by remember { mutableStateOf(false) }
                 Box {
                     IconButton(onClick = { expanded = true }) {
@@ -272,24 +307,28 @@ fun WorkoutCard(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                ProfileChart(plan, Modifier.fillMaxWidth().height(44.dp))
+                BeltProfile(plan, Modifier.fillMaxWidth().height(44.dp))
                 Text(workoutStats(plan, imperial), style = MaterialTheme.typography.labelLarge)
             }
         }
     }
 }
 
-/** "35 min · 9 intervals · ≈2.1 mi" */
+/** "35 min   9 intervals   ≈2.1 mi"; an open-ended workout has no total. */
 @Composable
-fun workoutStats(plan: WorkoutPlan, imperial: Boolean): String = listOf(
-    WorkoutFormat.approxDuration(plan.totalSec),
-    pluralStringResource(R.plurals.interval_count, plan.intervalCount, plan.intervalCount),
-    stringResource(
-        R.string.approx_distance,
-        Units.formatDistance(plan.estimatedDistanceMeters.toInt(), imperial),
-        distanceUnitLabel(imperial),
-    ),
-).joinToString(" · ")
+fun workoutStats(plan: WorkoutPlan, imperial: Boolean): String = buildList {
+    if (plan.hasOpenSegment) add(stringResource(R.string.open_ended)) else add(WorkoutFormat.approxDuration(plan.totalSec))
+    add(pluralStringResource(R.plurals.interval_count, plan.intervalCount, plan.intervalCount))
+    if (!plan.hasOpenSegment) {
+        add(
+            stringResource(
+                R.string.approx_distance,
+                Units.formatDistance(plan.estimatedDistanceMeters.toInt(), imperial),
+                distanceUnitLabel(imperial),
+            ),
+        )
+    }
+}.joinToString("   ")
 
 @Composable
 private fun EmptyWorkouts(onCreate: () -> Unit, onBrowsePresets: () -> Unit) {
@@ -322,3 +361,79 @@ private fun EmptyWorkouts(onCreate: () -> Unit, onBrowsePresets: () -> Unit) {
 
 /** Some file managers don't tag .json files correctly, so accept text and unknown types too. */
 private val IMPORT_TYPES = arrayOf(WorkoutJson.MIME_TYPE, "text/*", "application/octet-stream")
+
+@Composable
+private fun SearchField(query: String, onChange: (String) -> Unit, modifier: Modifier = Modifier) {
+    androidx.compose.material3.OutlinedTextField(
+        value = query,
+        onValueChange = onChange,
+        placeholder = { Text(stringResource(R.string.search_workouts)) },
+        leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+        trailingIcon = if (query.isNotEmpty()) {
+            { IconButton(onClick = { onChange("") }) { Icon(Icons.Filled.Close, stringResource(R.string.clear_search)) } }
+        } else {
+            null
+        },
+        singleLine = true,
+        shape = com.example.ftmstreadmill.ui.theme.PrimaryButtonShape,
+        modifier = modifier.fillMaxWidth(),
+    )
+}
+
+@Composable
+private fun SortButton(sort: LibrarySort, onSort: (LibrarySort) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    val labels = mapOf(
+        LibrarySort.RECENT to stringResource(R.string.sort_recent),
+        LibrarySort.NAME to stringResource(R.string.sort_name),
+        LibrarySort.DURATION to stringResource(R.string.sort_duration),
+    )
+    val description = stringResource(R.string.sort_by, labels.getValue(sort))
+    Box {
+        androidx.compose.material3.TextButton(onClick = { open = true }, modifier = Modifier.semantics { contentDescription = description }) {
+            Text(labels.getValue(sort))
+            Icon(Icons.Filled.ArrowDropDown, contentDescription = null)
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            labels.forEach { (key, label) ->
+                DropdownMenuItem(text = { Text(label) }, onClick = { open = false; onSort(key) })
+            }
+        }
+    }
+}
+
+/** Workouts run before, as small cards in a horizontal row. */
+@Composable
+private fun RecentRow(recent: List<SavedWorkout>, onOpen: (Long) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(stringResource(R.string.recently_used), style = MaterialTheme.typography.titleSmall)
+        androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            items(recent, key = { it.id }) { item ->
+                val plan = remember(item.workout) { WorkoutPlan.of(item.workout) }
+                androidx.compose.material3.Card(
+                    onClick = { onOpen(item.id) },
+                    colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                    modifier = Modifier.width(140.dp),
+                ) {
+                    Column(Modifier.padding(12.dp)) {
+                        Text(item.workout.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(
+                            if (plan.hasOpenSegment) stringResource(R.string.open_ended) else WorkoutFormat.approxDuration(plan.totalSec),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        BeltProfile(plan, Modifier.fillMaxWidth().padding(top = 8.dp).height(30.dp))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NoMatches(query: String, onClear: () -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(stringResource(R.string.no_matches, query), color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+        androidx.compose.material3.TextButton(onClick = onClear) { Text(stringResource(R.string.clear_search)) }
+    }
+}

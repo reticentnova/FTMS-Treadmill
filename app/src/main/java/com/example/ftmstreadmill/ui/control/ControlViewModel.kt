@@ -221,6 +221,21 @@ class ControlViewModel @Inject constructor(
         }
     }
 
+    /** Sets the incline straight away, e.g. from a shortcut chip. */
+    fun setIncline(percent: Double) {
+        val target = controller.treadmillState.value.inclineRange.clampAndSnap(percent)
+        local.update { it.copy(pendingInclinePercent = target) }
+        inclineJob?.cancel()
+        inclineJob = viewModelScope.launch {
+            report(controller.setIncline(target))
+            local.update { it.copy(pendingInclinePercent = null) }
+        }
+    }
+
+    fun dismissNotificationPrompt() {
+        viewModelScope.launch { settingsRepository.setNotificationPromptDismissed(true) }
+    }
+
     fun adjustIncline(steps: Int) {
         val treadmill = controller.treadmillState.value
         val range = treadmill.inclineRange

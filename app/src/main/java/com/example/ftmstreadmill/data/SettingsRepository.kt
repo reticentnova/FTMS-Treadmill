@@ -23,7 +23,42 @@ data class Settings(
     val autoReconnect: Boolean = true,
     val workout: WorkoutSettings = WorkoutSettings(),
     val theme: ThemeSettings = ThemeSettings(),
+    val shortcuts: Shortcuts = Shortcuts(),
+    /** The user said "Not now" to the notification permission card. */
+    val notificationPromptDismissed: Boolean = false,
+    /** The run screen opens in glanceable mode. */
+    val runGlanceable: Boolean = false,
+    /** Workouts per week the History tab's ring counts toward. */
+    val weeklyGoal: Int = DEFAULT_WEEKLY_GOAL,
 )
+
+const val DEFAULT_WEEKLY_GOAL = 3
+
+/**
+ * One-tap speed and incline values. Speeds are kept per unit system, in that system's own numbers, so switching
+ * units never turns 3 mph into 4.8 km/h.
+ */
+data class Shortcuts(
+    val speedsMph: List<Double> = DEFAULT_MPH,
+    val speedsKmh: List<Double> = DEFAULT_KMH,
+    val inclines: List<Double> = DEFAULT_INCLINES,
+) {
+    /** Speed shortcuts in the display unit. */
+    fun speeds(imperial: Boolean): List<Double> = if (imperial) speedsMph else speedsKmh
+
+    companion object {
+        const val COUNT = 4
+        val DEFAULT_MPH = listOf(2.0, 3.0, 4.0, 6.0)
+        val DEFAULT_KMH = listOf(3.0, 5.0, 8.0, 10.0)
+        val DEFAULT_INCLINES = listOf(0.0, 2.0, 5.0, 10.0)
+
+        /** "2,3,4,6" ↔ list; anything malformed falls back to [default]. */
+        fun decode(text: String?, default: List<Double>): List<Double> =
+            text?.split(',')?.mapNotNull { it.trim().toDoubleOrNull() }?.takeIf { it.size == COUNT } ?: default
+
+        fun encode(values: List<Double>): String = values.joinToString(",")
+    }
+}
 
 /** A default warmup or cooldown. Speed is stored in km/h like all data-layer speeds. */
 data class SegmentDefaults(val durationSec: Int, val speedKmh: Double, val inclinePercent: Double)
@@ -66,7 +101,7 @@ class SettingsRepository @Inject constructor(
                     healthConnectAutoExport = prefs[HEALTH_CONNECT_AUTO] ?: false,
                 ),
                 theme = ThemeSettings(
-                    presetId = prefs[THEME_PRESET] ?: ThemeSettings.PRESET_DYNAMIC,
+                    presetId = prefs[THEME_PRESET] ?: ThemeSettings.PRESET_DECK,
                     custom = ThemeColors(
                         primary = prefs[THEME_CUSTOM_PRIMARY] ?: ThemeSettings.DEFAULT_CUSTOM.primary,
                         secondary = prefs[THEME_CUSTOM_SECONDARY] ?: ThemeSettings.DEFAULT_CUSTOM.secondary,
@@ -74,6 +109,14 @@ class SettingsRepository @Inject constructor(
                     darkMode = prefs[THEME_DARK_MODE]?.let { name -> DarkMode.entries.firstOrNull { it.name == name } }
                         ?: DarkMode.SYSTEM,
                 ),
+                shortcuts = Shortcuts(
+                    speedsMph = Shortcuts.decode(prefs[SHORTCUTS_MPH], Shortcuts.DEFAULT_MPH),
+                    speedsKmh = Shortcuts.decode(prefs[SHORTCUTS_KMH], Shortcuts.DEFAULT_KMH),
+                    inclines = Shortcuts.decode(prefs[SHORTCUTS_INCLINE], Shortcuts.DEFAULT_INCLINES),
+                ),
+                notificationPromptDismissed = prefs[NOTIFICATION_PROMPT_DISMISSED] ?: false,
+                runGlanceable = prefs[RUN_GLANCEABLE] ?: false,
+                weeklyGoal = prefs[WEEKLY_GOAL] ?: DEFAULT_WEEKLY_GOAL,
             )
         }
 
@@ -124,13 +167,36 @@ class SettingsRepository @Inject constructor(
         dataStore.edit { it[THEME_PRESET] = id }
     }
 
-    /** Saves the custom colours and switches to the custom theme. */
+    /** Saves the custom colors and switches to the custom theme. */
     suspend fun setCustomThemeColors(value: ThemeColors) {
         dataStore.edit {
             it[THEME_CUSTOM_PRIMARY] = value.primary
             it[THEME_CUSTOM_SECONDARY] = value.secondary
             it[THEME_PRESET] = ThemeSettings.PRESET_CUSTOM
         }
+    }
+
+    /** Saves speed shortcuts for one unit system, in that system's numbers. */
+    suspend fun setSpeedShortcuts(imperial: Boolean, values: List<Double>) {
+        require(values.size == Shortcuts.COUNT)
+        dataStore.edit { it[if (imperial) SHORTCUTS_MPH else SHORTCUTS_KMH] = Shortcuts.encode(values) }
+    }
+
+    suspend fun setInclineShortcuts(values: List<Double>) {
+        require(values.size == Shortcuts.COUNT)
+        dataStore.edit { it[SHORTCUTS_INCLINE] = Shortcuts.encode(values) }
+    }
+
+    suspend fun setWeeklyGoal(value: Int) {
+        dataStore.edit { it[WEEKLY_GOAL] = value.coerceIn(1, 14) }
+    }
+
+    suspend fun setRunGlanceable(value: Boolean) {
+        dataStore.edit { it[RUN_GLANCEABLE] = value }
+    }
+
+    suspend fun setNotificationPromptDismissed(value: Boolean) {
+        dataStore.edit { it[NOTIFICATION_PROMPT_DISMISSED] = value }
     }
 
     suspend fun setDarkMode(value: DarkMode) {
@@ -182,5 +248,11 @@ class SettingsRepository @Inject constructor(
         val THEME_CUSTOM_PRIMARY = longPreferencesKey("theme_custom_primary")
         val THEME_CUSTOM_SECONDARY = longPreferencesKey("theme_custom_secondary")
         val THEME_DARK_MODE = stringPreferencesKey("theme_dark_mode")
+        val SHORTCUTS_MPH = stringPreferencesKey("shortcuts_speed_mph")
+        val SHORTCUTS_KMH = stringPreferencesKey("shortcuts_speed_kmh")
+        val SHORTCUTS_INCLINE = stringPreferencesKey("shortcuts_incline")
+        val NOTIFICATION_PROMPT_DISMISSED = booleanPreferencesKey("notification_prompt_dismissed")
+        val RUN_GLANCEABLE = booleanPreferencesKey("run_glanceable")
+        val WEEKLY_GOAL = intPreferencesKey("weekly_goal")
     }
 }

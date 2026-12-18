@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -32,11 +33,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.ftmstreadmill.R
+import com.example.ftmstreadmill.ui.common.MetricValue
 import com.example.ftmstreadmill.health.ExportResult
 import com.example.ftmstreadmill.health.HealthConnectAvailability
 import com.example.ftmstreadmill.ui.common.Badge
 import com.example.ftmstreadmill.ui.common.HealthConnectButton
-import com.example.ftmstreadmill.ui.common.ProfileChart
+import com.example.ftmstreadmill.ui.common.BeltProfile
 import com.example.ftmstreadmill.ui.common.Units
 import com.example.ftmstreadmill.ui.common.WorkoutFormat
 import com.example.ftmstreadmill.ui.common.distanceUnitLabel
@@ -90,7 +92,7 @@ fun WorkoutSummary(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             TextButton(onClick = onDiscard) { Text(stringResource(R.string.discard)) }
-            Button(onClick = onDone, modifier = Modifier.weight(1f).height(52.dp)) { Text(stringResource(R.string.done)) }
+            Button(onClick = onDone, modifier = Modifier.weight(1f).heightIn(min = 52.dp)) { Text(stringResource(R.string.done)) }
         }
     }
 }
@@ -106,18 +108,9 @@ fun endReasonText(reason: EndReason): String? = when (reason) {
 /** Time, distance, calories and average speed in a card. */
 @Composable
 fun SessionStats(session: Session, imperial: Boolean) {
-    val avgSpeed = if (session.activeSec > 0 && (session.distanceMeters ?: 0) > 0) {
-        session.distanceMeters!! / 1000.0 / (session.activeSec / 3600.0)
-    } else {
-        null
-    }
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh), modifier = Modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth().padding(vertical = 16.dp)) {
-            Stat(stringResource(R.string.metric_time), Units.formatDuration(session.activeSec), "", Modifier.weight(1f))
-            Stat(stringResource(R.string.metric_distance), Units.formatDistance(session.distanceMeters, imperial), distanceUnitLabel(imperial), Modifier.weight(1f))
-            Stat(stringResource(R.string.avg_speed), Units.formatSpeed(avgSpeed, imperial), speedUnitLabel(imperial), Modifier.weight(1f))
-            Stat(stringResource(R.string.metric_calories), session.kcal?.toString() ?: "–", stringResource(R.string.unit_kcal), Modifier.weight(1f))
-        }
+    com.example.ftmstreadmill.ui.history.SessionStatGrid(session, imperial)
+    if (session.samples.size >= 3) {
+        com.example.ftmstreadmill.ui.history.SpeedInclineChart(session, imperial, Modifier.padding(top = 16.dp))
     }
 }
 
@@ -127,13 +120,17 @@ fun SessionSegments(session: Session, imperial: Boolean) {
     val plan = remember(session) { session.workout?.let(WorkoutPlan::of) }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (plan != null) {
-            ProfileChart(
+            // Actual speeds only line up with the plan when both have the same segments (no added warmup or cooldown).
+            val matches = session.segments.size == plan.segments.size
+            BeltProfile(
                 plan,
                 Modifier.fillMaxWidth().height(96.dp),
-                actualSpeedsKmh = session.segments.map { it.avgSpeedKmh },
-                description = stringResource(R.string.planned_vs_actual_description),
+                actualSpeedsKmh = if (matches) session.segments.map { it.avgSpeedKmh } else emptyList(),
+                description = stringResource(if (matches) R.string.planned_vs_actual_description else R.string.profile_chart_description),
             )
-            Text(stringResource(R.string.planned_vs_actual_legend), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (matches) {
+                Text(stringResource(R.string.planned_vs_actual_legend), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
         if (session.segments.isEmpty()) return@Column
         Text(stringResource(R.string.segments), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))

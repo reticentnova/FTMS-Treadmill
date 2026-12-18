@@ -1,12 +1,17 @@
 package com.example.ftmstreadmill.ui.control
 
+import android.Manifest
 import android.bluetooth.BluetoothAdapter
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.provider.Settings as AndroidSettings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,28 +20,32 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Bluetooth
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SuggestionChip
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -51,8 +60,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -63,35 +70,80 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.ftmstreadmill.R
 import com.example.ftmstreadmill.ble.AndroidBleClient
 import com.example.ftmstreadmill.data.ConnectionState
-import com.example.ftmstreadmill.ftms.model.MachineStatus
-import com.example.ftmstreadmill.ftms.model.TrainingStatus
+import com.example.ftmstreadmill.ui.common.Measure
+import com.example.ftmstreadmill.ui.common.MetricValue
+import com.example.ftmstreadmill.ui.common.Readout
+import com.example.ftmstreadmill.ui.common.SettingsAction
+import com.example.ftmstreadmill.ui.common.ShortcutChips
+import com.example.ftmstreadmill.ui.common.StopBeltButton
+import com.example.ftmstreadmill.ui.common.TargetStepper
 import com.example.ftmstreadmill.ui.common.Units
+import com.example.ftmstreadmill.ui.common.WorkoutFormat
+import com.example.ftmstreadmill.ui.common.distanceUnitLabel
+import com.example.ftmstreadmill.ui.common.speedUnitLabel
+import com.example.ftmstreadmill.ui.theme.Ftms
+import com.example.ftmstreadmill.ui.theme.PrimaryButtonShape
+import com.example.ftmstreadmill.workout.WorkoutRunState
 import kotlinx.coroutines.flow.collectLatest
 
+/**
+ * The Treadmill tab. Connected: speed and incline readouts, the metrics the treadmill reports, steppers with
+ * shortcut chips, and a large Stop belt. Not connected: one card with what to do next.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ControlScreen(viewModel: ControlViewModel = hiltViewModel()) {
+fun ControlScreen(
+    onOpenSettings: () -> Unit,
+    onBrowseWorkouts: () -> Unit,
+    onOpenRun: () -> Unit,
+    viewModel: ControlViewModel = hiltViewModel(),
+    justRun: JustRunViewModel = hiltViewModel(),
+) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val runState by justRun.runState.collectAsStateWithLifecycle()
+    var showJustRun by rememberSaveable { mutableStateOf(false) }
+    val justRunName = stringResource(R.string.just_run)
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
     var showPicker by rememberSaveable { mutableStateOf(false) }
+    var statusOpen by rememberSaveable { mutableStateOf(false) }
 
     // Permissions are re-checked on every resume because the user can revoke them in Settings.
-    // Seeded with the real check so the permission card doesn't flash when the tab is re-entered.
+    // Seeded with the real check so the permission screen doesn't flash when the tab is re-entered.
     val checkPermissions = {
         AndroidBleClient.REQUIRED_PERMISSIONS.all {
             ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED
         }
     }
+    val checkNotifications = {
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+    }
     var hasPermissions by remember { mutableStateOf(checkPermissions()) }
+    var hasNotifications by remember { mutableStateOf(checkNotifications()) }
+    var askedNotifications by rememberSaveable { mutableStateOf(false) }
     LifecycleResumeEffect(Unit) {
         hasPermissions = checkPermissions()
+        hasNotifications = checkNotifications()
         onPauseOrDispose { }
     }
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
         hasPermissions = AndroidBleClient.REQUIRED_PERMISSIONS.all { result[it] == true }
     }
+    val notificationLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        hasNotifications = granted
+    }
     val enableBluetoothLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { }
+
+    /** Asks for notifications once, on the first Connect after Bluetooth is allowed. */
+    val askNotificationsOnce = {
+        if (!hasNotifications && !askedNotifications && !state.settings.notificationPromptDismissed &&
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+        ) {
+            askedNotifications = true
+            notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
 
     LaunchedEffect(hasPermissions) {
         if (hasPermissions) viewModel.onPermissionsGranted()
@@ -105,72 +157,120 @@ fun ControlScreen(viewModel: ControlViewModel = hiltViewModel()) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.app_name)) },
-                actions = {
-                    OverflowMenu(
-                        useImperial = state.settings.useImperialUnits,
-                        autoReconnect = state.settings.autoReconnect,
-                        hasSavedDevice = state.settings.lastDevice != null,
-                        onImperialChange = viewModel::setUseImperialUnits,
-                        onAutoReconnectChange = viewModel::setAutoReconnect,
-                        onForgetDevice = viewModel::forgetDevice,
-                    )
-                },
+                title = { Text(stringResource(R.string.tab_treadmill)) },
+                actions = { SettingsAction(onOpenSettings) },
             )
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            if (!hasPermissions) {
-                PermissionCard(
-                    onGrant = { permissionLauncher.launch(AndroidBleClient.REQUIRED_PERMISSIONS) },
-                    onOpenSettings = {
-                        context.startActivity(
-                            Intent(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)),
-                        )
-                    },
-                )
-                return@Column
+        Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
+            Column(
+                modifier = Modifier
+                    .widthIn(max = 600.dp)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                if (!hasPermissions) {
+                    FindTreadmill(
+                        onGrant = { permissionLauncher.launch(AndroidBleClient.REQUIRED_PERMISSIONS) },
+                        onOpenSettings = {
+                            context.startActivity(
+                                Intent(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)),
+                            )
+                        },
+                    )
+                    return@Column
+                }
+
+                if (state.showSafetyWarning) SafetyWarningCard(onDismiss = viewModel::dismissSafetyWarning)
+
+                val connection = state.connection
+                if (connection is ConnectionState.Ready) {
+                    StatusRow(
+                        name = connection.device.name ?: stringResource(R.string.unknown_device),
+                        label = if (connection.hasControl) null else stringResource(R.string.state_connected_no_control),
+                        open = statusOpen,
+                        onToggle = { statusOpen = !statusOpen },
+                        state = state,
+                        onDisconnect = viewModel::disconnect,
+                        onChooseAnother = { showPicker = true },
+                    )
+                } else {
+                    ConnectionCard(
+                        state = state,
+                        onConnect = {
+                            askNotificationsOnce()
+                            if (state.settings.lastDevice != null) viewModel.reconnectLast() else showPicker = true
+                        },
+                        onChooseDevice = {
+                            askNotificationsOnce()
+                            showPicker = true
+                        },
+                        onCancel = viewModel::disconnect,
+                        onEnableBluetooth = { enableBluetoothLauncher.launch(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE)) },
+                    )
+                }
+
+                if (!hasNotifications && askedNotifications.not() && !state.settings.notificationPromptDismissed &&
+                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && state.settings.lastDevice != null
+                ) {
+                    NotificationCard(
+                        onAllow = {
+                            askedNotifications = true
+                            notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        },
+                        onNotNow = viewModel::dismissNotificationPrompt,
+                    )
+                }
+
+                if (state.isReady) {
+                    ConnectedContent(
+                        state = state,
+                        onSpeedStep = viewModel::adjustSpeed,
+                        onSpeedPick = { viewModel.setSpeed(it) },
+                        onInclineStep = viewModel::adjustIncline,
+                        onInclinePick = viewModel::setIncline,
+                        running = (runState as? WorkoutRunState.Active)?.workout?.name,
+                        onJustRun = { showJustRun = true },
+                        onOpenRun = onOpenRun,
+                        onResume = viewModel::start,
+                        onPause = viewModel::pause,
+                        onStop = viewModel::stop,
+                    )
+                } else {
+                    DisconnectedContent(imperial = state.settings.useImperialUnits, onBrowseWorkouts = onBrowseWorkouts)
+                }
             }
-
-            if (state.showSafetyWarning) SafetyWarningCard(onDismiss = viewModel::dismissSafetyWarning)
-
-            ConnectionCard(
-                state = state,
-                onConnect = { if (state.settings.lastDevice != null) viewModel.reconnectLast() else showPicker = true },
-                onChooseDevice = { showPicker = true },
-                onDisconnect = viewModel::disconnect,
-                onEnableBluetooth = { enableBluetoothLauncher.launch(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE)) },
-            )
-
-            MetricsCard(state)
-
-            ControlsCard(
-                state = state,
-                onSpeedStep = viewModel::adjustSpeed,
-                onSpeedPreset = { viewModel.setSpeed(it) },
-                onInclineStep = viewModel::adjustIncline,
-                onStart = viewModel::start,
-                onPause = viewModel::pause,
-                onStop = viewModel::stop,
-            )
         }
+    }
+
+    if (showJustRun) {
+        JustRunSheet(
+            imperial = state.settings.useImperialUnits,
+            speedKmh = state.displayedSpeedTargetKmh?.takeIf { it > 0 } ?: (2 * 1.609344),
+            inclinePercent = state.displayedInclineTargetPercent ?: 0.0,
+            onStart = { goal ->
+                showJustRun = false
+                val imperial = state.settings.useImperialUnits
+                if (justRun.start(justRunName, imperial, state.displayedSpeedTargetKmh ?: 0.0, state.displayedInclineTargetPercent ?: 0.0, goal)) {
+                    onOpenRun()
+                }
+            },
+            onDismiss = { showJustRun = false },
+        )
     }
 
     if (showPicker && hasPermissions) {
         DevicePickerSheet(
             scan = state.scan,
+            lastUsedAddress = state.settings.lastDevice?.address,
             onStartScan = viewModel::startScan,
             onStopScan = viewModel::stopScan,
             onSelect = {
                 showPicker = false
+                statusOpen = false
                 viewModel.connect(it)
             },
             onDismiss = {
@@ -182,99 +282,129 @@ fun ControlScreen(viewModel: ControlViewModel = hiltViewModel()) {
 }
 
 @Composable
-private fun OverflowMenu(
-    useImperial: Boolean,
-    autoReconnect: Boolean,
-    hasSavedDevice: Boolean,
-    onImperialChange: (Boolean) -> Unit,
-    onAutoReconnectChange: (Boolean) -> Unit,
-    onForgetDevice: () -> Unit,
-) {
-    var expanded by remember { mutableStateOf(false) }
-    val menuLabel = stringResource(R.string.menu)
-    Box {
-        IconButton(onClick = { expanded = true }, modifier = Modifier.semantics { contentDescription = menuLabel }) {
-            Text("⋮", style = MaterialTheme.typography.titleLarge)
+private fun FindTreadmill(onGrant: () -> Unit, onOpenSettings: () -> Unit) {
+    Column(Modifier.padding(top = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(stringResource(R.string.find_treadmill_title), style = MaterialTheme.typography.headlineMedium)
+        Text(
+            stringResource(R.string.find_treadmill_body),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(bottom = 12.dp),
+        )
+        Button(onClick = onGrant, shape = PrimaryButtonShape, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+            Icon(Icons.Filled.Bluetooth, contentDescription = null)
+            Spacer(Modifier.size(8.dp))
+            Text(stringResource(R.string.allow_nearby_devices), style = MaterialTheme.typography.titleMedium)
         }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.menu_imperial)) },
-                trailingIcon = { Checkbox(checked = useImperial, onCheckedChange = null) },
-                onClick = { onImperialChange(!useImperial) },
-            )
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.menu_auto_reconnect)) },
-                trailingIcon = { Checkbox(checked = autoReconnect, onCheckedChange = null) },
-                onClick = { onAutoReconnectChange(!autoReconnect) },
-            )
-            if (hasSavedDevice) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.menu_forget_device)) },
-                    onClick = {
-                        expanded = false
-                        onForgetDevice()
-                    },
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun PermissionCard(onGrant: () -> Unit, onOpenSettings: () -> Unit) {
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(stringResource(R.string.permission_title), style = MaterialTheme.typography.titleMedium)
-            Text(stringResource(R.string.permission_body))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = onGrant) { Text(stringResource(R.string.permission_grant)) }
-                TextButton(onClick = onOpenSettings) { Text(stringResource(R.string.permission_settings)) }
-            }
-        }
+        TextButton(onClick = onOpenSettings, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.open_app_settings)) }
     }
 }
 
 @Composable
 private fun SafetyWarningCard(onDismiss: () -> Unit) {
-    Card(
+    Surface(
+        color = MaterialTheme.colorScheme.errorContainer,
+        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+        shape = MaterialTheme.shapes.medium,
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.errorContainer,
-            contentColor = MaterialTheme.colorScheme.onErrorContainer,
-        ),
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.safety_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             Text(stringResource(R.string.safety_body))
-            TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End)) {
-                Text(stringResource(R.string.dismiss))
+            TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End)) { Text(stringResource(R.string.dismiss)) }
+        }
+    }
+}
+
+/** Connected: one compact row. It expands for Disconnect and Choose another. */
+@Composable
+private fun StatusRow(
+    name: String,
+    label: String?,
+    open: Boolean,
+    onToggle: () -> Unit,
+    state: ControlUiState,
+    onDisconnect: () -> Unit,
+    onChooseAnother: () -> Unit,
+) {
+    val imperial = state.settings.useImperialUnits
+    Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = MaterialTheme.shapes.medium) {
+        Column {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onToggle)
+                    .heightIn(min = 52.dp)
+                    .padding(start = 14.dp, end = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(Modifier.size(10.dp).background(MaterialTheme.colorScheme.onSurface, CircleShape))
+                Text(name, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(start = 12.dp))
+                Text(
+                    label ?: stringResource(R.string.status_connected_suffix),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 6.dp).weight(1f),
+                    maxLines = 1,
+                )
+                Icon(if (open) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown, contentDescription = null)
+            }
+            AnimatedVisibility(open) {
+                Column(Modifier.padding(start = 14.dp, end = 14.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        Text(
+                            stringResource(
+                                R.string.settings_speed_range,
+                                Units.formatSpeed(state.treadmill.speedRange.min, imperial),
+                                Units.formatSpeed(state.treadmill.speedRange.max, imperial),
+                                speedUnitLabel(imperial),
+                            ),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(
+                            stringResource(R.string.settings_incline_range, WorkoutFormat.incline(state.treadmill.inclineRange.max)),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = onDisconnect, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.disconnect)) }
+                        OutlinedButton(onClick = onChooseAnother, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.choose_another)) }
+                    }
+                }
             }
         }
     }
 }
 
+/** Not connected (or connecting): the status, the last-used treadmill and what to do. */
 @Composable
 private fun ConnectionCard(
     state: ControlUiState,
     onConnect: () -> Unit,
     onChooseDevice: () -> Unit,
-    onDisconnect: () -> Unit,
+    onCancel: () -> Unit,
     onEnableBluetooth: () -> Unit,
 ) {
     val connection = state.connection
-    val deviceName = connectionDevice(connection)?.name ?: state.settings.lastDevice?.name
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                val busy = connection is ConnectionState.Connecting ||
-                    connection is ConnectionState.Initializing ||
-                    connection is ConnectionState.Reconnecting
-                if (busy) CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-                Column(Modifier.weight(1f)) {
+    val busy = connection is ConnectionState.Connecting ||
+        connection is ConnectionState.Initializing ||
+        connection is ConnectionState.Reconnecting
+    val lastName = state.settings.lastDevice?.let { it.name ?: stringResource(R.string.unknown_device) }
+    Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = MaterialTheme.shapes.medium) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (busy) {
+                    CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                } else {
+                    Box(Modifier.size(10.dp).background(MaterialTheme.colorScheme.outline, CircleShape))
+                }
+                Column(Modifier.padding(start = 12.dp)) {
                     Text(connectionLabel(connection), style = MaterialTheme.typography.titleMedium)
-                    if (deviceName != null || connectionDevice(connection) != null) {
+                    if (lastName != null) {
                         Text(
-                            deviceName ?: stringResource(R.string.unknown_device),
+                            stringResource(R.string.last_used, lastName),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -282,19 +412,20 @@ private fun ConnectionCard(
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                when (connection) {
-                    ConnectionState.Idle, is ConnectionState.Failed -> {
-                        Button(onClick = onConnect) {
+                when {
+                    connection is ConnectionState.BluetoothOff -> {
+                        Button(onClick = onEnableBluetooth, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.turn_on_bluetooth)) }
+                        OutlinedButton(onClick = onCancel, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.cancel)) }
+                    }
+                    busy -> OutlinedButton(onClick = onCancel, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.cancel)) }
+                    else -> {
+                        Button(onClick = onConnect, modifier = Modifier.weight(1f)) {
                             Text(stringResource(if (connection is ConnectionState.Failed) R.string.retry else R.string.connect))
                         }
-                        OutlinedButton(onClick = onChooseDevice) { Text(stringResource(R.string.choose_device)) }
+                        OutlinedButton(onClick = onChooseDevice, modifier = Modifier.weight(1f)) {
+                            Text(stringResource(if (lastName != null) R.string.choose_another else R.string.choose_device), maxLines = 1)
+                        }
                     }
-                    is ConnectionState.BluetoothOff -> {
-                        Button(onClick = onEnableBluetooth) { Text(stringResource(R.string.turn_on_bluetooth)) }
-                        OutlinedButton(onClick = onDisconnect) { Text(stringResource(R.string.cancel)) }
-                    }
-                    is ConnectionState.Ready -> OutlinedButton(onClick = onDisconnect) { Text(stringResource(R.string.disconnect)) }
-                    else -> OutlinedButton(onClick = onDisconnect) { Text(stringResource(R.string.cancel)) }
                 }
             }
         }
@@ -302,174 +433,167 @@ private fun ConnectionCard(
 }
 
 @Composable
-private fun MetricsCard(state: ControlUiState) {
-    val imperial = state.settings.useImperialUnits
-    val data = state.treadmill.data
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Row(Modifier.fillMaxWidth()) {
-                BigMetric(
-                    label = stringResource(R.string.metric_speed),
-                    value = Units.formatSpeed(data.speedKmh, imperial),
-                    unit = stringResource(if (imperial) R.string.unit_mph else R.string.unit_kmh),
-                    modifier = Modifier.weight(1f),
-                )
-                BigMetric(
-                    label = stringResource(R.string.metric_incline),
-                    value = Units.formatIncline(data.inclinePercent),
-                    unit = stringResource(R.string.unit_percent),
-                    modifier = Modifier.weight(1f),
-                )
-            }
-            Row(Modifier.fillMaxWidth()) {
-                SmallMetric(
-                    stringResource(R.string.metric_distance),
-                    Units.formatDistance(data.totalDistanceMeters, imperial),
-                    stringResource(if (imperial) R.string.unit_mi else R.string.unit_km),
-                    Modifier.weight(1f),
-                )
-                SmallMetric(stringResource(R.string.metric_time), Units.formatDuration(data.elapsedTimeSeconds), "", Modifier.weight(1f))
-                SmallMetric(
-                    stringResource(R.string.metric_pace),
-                    Units.formatPace(data.speedKmh, imperial),
-                    stringResource(if (imperial) R.string.unit_min_per_mi else R.string.unit_min_per_km),
-                    Modifier.weight(1f),
-                )
-            }
-            Row(Modifier.fillMaxWidth()) {
-                SmallMetric(
-                    stringResource(R.string.metric_calories),
-                    data.totalEnergyKcal?.toString() ?: "–",
-                    stringResource(R.string.unit_kcal),
-                    Modifier.weight(1f),
-                )
-                SmallMetric(
-                    stringResource(R.string.metric_heart_rate),
-                    data.heartRateBpm?.toString() ?: "–",
-                    stringResource(R.string.unit_bpm),
-                    Modifier.weight(1f),
-                )
-                SmallMetric(stringResource(R.string.metric_status), statusLabel(state), "", Modifier.weight(1f))
-            }
-        }
-    }
-}
-
-@Composable
-private fun BigMetric(label: String, value: String, unit: String, modifier: Modifier = Modifier) {
-    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value, style = MaterialTheme.typography.displayMedium, fontWeight = FontWeight.SemiBold)
-        Text(unit, style = MaterialTheme.typography.labelMedium)
-    }
-}
-
-@Composable
-private fun SmallMetric(label: String, value: String, unit: String, modifier: Modifier = Modifier) {
-    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
-        if (unit.isNotEmpty()) Text(unit, style = MaterialTheme.typography.labelSmall)
-    }
-}
-
-@Composable
-private fun ControlsCard(
-    state: ControlUiState,
-    onSpeedStep: (Int) -> Unit,
-    onSpeedPreset: (Double) -> Unit,
-    onInclineStep: (Int) -> Unit,
-    onStart: () -> Unit,
-    onPause: () -> Unit,
-    onStop: () -> Unit,
-) {
-    val enabled = state.isReady
-    val imperial = state.settings.useImperialUnits
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            StepperRow(
-                label = stringResource(R.string.metric_speed),
-                target = Units.formatSpeed(state.displayedSpeedTargetKmh, imperial),
-                enabled = enabled,
-                onDecrease = { onSpeedStep(-SPEED_STEPS_PER_TAP) },
-                onIncrease = { onSpeedStep(SPEED_STEPS_PER_TAP) },
-            )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-            ) {
-                val presets = if (imperial) listOf(2.0, 3.0, 4.0, 6.0) else listOf(3.0, 5.0, 8.0, 10.0)
-                presets.forEach { preset ->
-                    SuggestionChip(
-                        onClick = { onSpeedPreset(Units.speedFromDisplay(preset, imperial)) },
-                        label = { Text("%.0f".format(preset)) },
-                        enabled = enabled,
+private fun NotificationCard(onAllow: () -> Unit, onNotNow: () -> Unit) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = MaterialTheme.shapes.medium) {
+        Column(Modifier.fillMaxWidth().padding(16.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Icon(Icons.Outlined.Notifications, contentDescription = null)
+                Column {
+                    Text(stringResource(R.string.notif_card_title), style = MaterialTheme.typography.titleSmall)
+                    Text(
+                        stringResource(R.string.notif_card_body),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
-            StepperRow(
-                label = stringResource(R.string.metric_incline),
-                target = Units.formatIncline(state.displayedInclineTargetPercent),
-                enabled = enabled,
-                onDecrease = { onInclineStep(-1) },
-                onIncrease = { onInclineStep(1) },
-            )
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilledTonalButton(onClick = onStart, enabled = enabled, modifier = Modifier.weight(1f)) {
-                    Text(stringResource(R.string.start))
-                }
-                FilledTonalButton(onClick = onPause, enabled = enabled, modifier = Modifier.weight(1f)) {
-                    Text(stringResource(R.string.pause))
-                }
-            }
-            Button(
-                onClick = onStop,
-                enabled = enabled,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.error,
-                    contentColor = MaterialTheme.colorScheme.onError,
-                ),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(72.dp),
-            ) {
-                Text(stringResource(R.string.stop), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            Row(Modifier.align(Alignment.End).padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(onClick = onNotNow) { Text(stringResource(R.string.not_now)) }
+                OutlinedButton(onClick = onAllow) { Text(stringResource(R.string.allow)) }
             }
         }
     }
 }
 
 @Composable
-private fun StepperRow(label: String, target: String, enabled: Boolean, onDecrease: () -> Unit, onIncrease: () -> Unit) {
-    val decrease = stringResource(R.string.decrease)
-    val increase = stringResource(R.string.increase)
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        FilledTonalIconButton(
-            onClick = onDecrease,
-            enabled = enabled,
-            modifier = Modifier.size(56.dp).semantics { contentDescription = "$decrease $label" },
-        ) { Text("−", style = MaterialTheme.typography.headlineMedium) }
-        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(label, style = MaterialTheme.typography.labelLarge)
-            Text(stringResource(R.string.target_value, target), style = MaterialTheme.typography.titleMedium)
-        }
-        FilledTonalIconButton(
-            onClick = onIncrease,
-            enabled = enabled,
-            modifier = Modifier.size(56.dp).semantics { contentDescription = "$increase $label" },
-        ) { Text("+", style = MaterialTheme.typography.headlineMedium) }
+private fun androidx.compose.foundation.layout.ColumnScope.DisconnectedContent(imperial: Boolean, onBrowseWorkouts: () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(top = 16.dp)) {
+        Readout(stringResource(R.string.metric_speed), "–.–", speedUnitLabel(imperial), Ftms.colors.speed.copy(alpha = 0.5f), Modifier.weight(1f))
+        Readout(stringResource(R.string.metric_incline), "–", stringResource(R.string.unit_percent), Ftms.colors.incline.copy(alpha = 0.5f), Modifier.weight(1f))
     }
-    Spacer(Modifier.height(0.dp))
+    Text(
+        stringResource(R.string.control_empty),
+        style = MaterialTheme.typography.bodyLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
+    )
+    TextButton(onClick = onBrowseWorkouts, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+        Text(stringResource(R.string.browse_workouts))
+    }
 }
 
-private fun connectionDevice(state: ConnectionState) = when (state) {
-    is ConnectionState.BluetoothOff -> state.device
-    is ConnectionState.Connecting -> state.device
-    is ConnectionState.Initializing -> state.device
-    is ConnectionState.Ready -> state.device
-    is ConnectionState.Reconnecting -> state.device
-    is ConnectionState.Failed -> state.device
-    ConnectionState.Idle -> null
+@Composable
+private fun ConnectedContent(
+    state: ControlUiState,
+    onSpeedStep: (Int) -> Unit,
+    onSpeedPick: (Double) -> Unit,
+    onInclineStep: (Int) -> Unit,
+    onInclinePick: (Double) -> Unit,
+    running: String?,
+    onJustRun: () -> Unit,
+    onOpenRun: () -> Unit,
+    onResume: () -> Unit,
+    onPause: () -> Unit,
+    onStop: () -> Unit,
+) {
+    val imperial = state.settings.useImperialUnits
+    val data = state.treadmill.data
+    val moving = state.treadmill.isBeltMoving
+    val speedLabel = stringResource(R.string.metric_speed)
+    val inclineLabel = stringResource(R.string.metric_incline)
+    val speedUnit = speedUnitLabel(imperial)
+
+    Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+        Readout(speedLabel, Units.formatSpeed(data.speedKmh ?: 0.0, imperial), speedUnit, Ftms.colors.speed, Modifier.weight(1f))
+        Readout(inclineLabel, Units.formatIncline(data.inclinePercent ?: 0.0), stringResource(R.string.unit_percent), Ftms.colors.incline, Modifier.weight(1f))
+    }
+
+    // Only what this treadmill reports.
+    val metrics = buildList {
+        data.totalDistanceMeters?.let {
+            add(Triple(stringResource(R.string.metric_distance), Units.formatDistance(it, imperial), distanceUnitLabel(imperial)))
+        }
+        data.elapsedTimeSeconds?.let { add(Triple(stringResource(R.string.metric_time), Units.formatDuration(it), "")) }
+        if (data.speedKmh != null) {
+            add(
+                Triple(
+                    stringResource(R.string.metric_pace),
+                    Units.formatPace(data.speedKmh, imperial),
+                    stringResource(if (imperial) R.string.unit_min_per_mi else R.string.unit_min_per_km),
+                ),
+            )
+        }
+        data.totalEnergyKcal?.let { add(Triple(stringResource(R.string.metric_calories), it.toString(), stringResource(R.string.unit_kcal))) }
+        data.heartRateBpm?.let { add(Triple(stringResource(R.string.metric_heart_rate), it.toString(), stringResource(R.string.unit_bpm))) }
+    }
+    metrics.chunked(3).forEach { row ->
+        Row(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+            row.forEach { (label, value, unit) -> MetricValue(label, value, unit, Modifier.weight(1f)) }
+            repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+        }
+    }
+
+    ControlBlock(speedLabel, Ftms.colors.speed) {
+        TargetStepper(
+            Measure.SPEED, speedLabel,
+            Units.formatSpeed(state.displayedSpeedTargetKmh ?: 0.0, imperial), speedUnit,
+            onStep = onSpeedStep,
+        )
+        ShortcutChips(
+            Measure.SPEED,
+            values = state.settings.shortcuts.speeds(imperial),
+            current = state.displayedSpeedTargetKmh?.let { Units.speedToDisplay(it, imperial) },
+            onPick = { onSpeedPick(Units.speedFromDisplay(it, imperial)) },
+            describe = { stringResource(R.string.set_speed_to, it, speedUnit) },
+            modifier = Modifier.padding(top = 10.dp),
+        )
+    }
+    ControlBlock(inclineLabel, Ftms.colors.incline) {
+        TargetStepper(
+            Measure.INCLINE, inclineLabel,
+            Units.formatIncline(state.displayedInclineTargetPercent ?: 0.0), stringResource(R.string.unit_percent),
+            onStep = onInclineStep,
+        )
+        ShortcutChips(
+            Measure.INCLINE,
+            values = state.settings.shortcuts.inclines,
+            current = state.displayedInclineTargetPercent,
+            onPick = onInclinePick,
+            describe = { stringResource(R.string.set_incline_to, it) },
+            modifier = Modifier.padding(top = 10.dp),
+        )
+    }
+
+    Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        // The primary action records a run: start one, or go back to the one in progress.
+        Button(
+            onClick = if (running != null) onOpenRun else onJustRun,
+            shape = PrimaryButtonShape,
+            colors = ButtonDefaults.buttonColors(),
+            modifier = Modifier.weight(1f).heightIn(min = 56.dp),
+        ) {
+            Icon(Icons.Filled.PlayArrow, contentDescription = null)
+            Spacer(Modifier.size(8.dp))
+            Text(
+                if (running != null) stringResource(R.string.open_running, running) else stringResource(R.string.just_run),
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 1,
+            )
+        }
+        // Pause and resume the belt itself, outside any workout.
+        FilledTonalButton(
+            onClick = if (moving) onPause else onResume,
+            shape = PrimaryButtonShape,
+            modifier = Modifier.heightIn(min = 56.dp),
+        ) {
+            Icon(if (moving) Icons.Filled.Pause else Icons.Filled.PlayArrow, contentDescription = null)
+            Spacer(Modifier.size(8.dp))
+            Text(stringResource(if (moving) R.string.pause else R.string.resume), style = MaterialTheme.typography.titleMedium)
+        }
+    }
+    StopBeltButton(beltMoving = moving, onClick = onStop)
+}
+
+@Composable
+private fun ControlBlock(title: String, color: androidx.compose.ui.graphics.Color, content: @Composable () -> Unit) {
+    Column(Modifier.padding(top = 12.dp)) {
+        Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.Bottom) {
+            Text(title, style = MaterialTheme.typography.titleSmall, color = color, modifier = Modifier.weight(1f))
+            Text(stringResource(R.string.target), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        content()
+    }
 }
 
 @Composable
@@ -485,28 +609,3 @@ private fun connectionLabel(state: ConnectionState): String = when (state) {
         stringResource(R.string.state_reconnecting_in, (state.delayMs / 1000).toInt().coerceAtLeast(1), state.attempt)
     is ConnectionState.Failed -> stringResource(R.string.state_failed, bleErrorText(state.error))
 }
-
-@Composable
-private fun statusLabel(state: ControlUiState): String {
-    when (state.treadmill.machineStatus) {
-        MachineStatus.PausedByUser -> return stringResource(R.string.machine_paused)
-        MachineStatus.StoppedByUser, MachineStatus.StoppedBySafetyKey -> return stringResource(R.string.machine_stopped)
-        else -> Unit
-    }
-    return when (state.treadmill.trainingStatus) {
-        null -> "–"
-        TrainingStatus.IDLE -> stringResource(R.string.training_idle)
-        TrainingStatus.WARMING_UP -> stringResource(R.string.training_warm_up)
-        TrainingStatus.COOL_DOWN -> stringResource(R.string.training_cool_down)
-        TrainingStatus.MANUAL_MODE -> stringResource(R.string.training_manual)
-        TrainingStatus.PRE_WORKOUT -> stringResource(R.string.training_pre_workout)
-        TrainingStatus.POST_WORKOUT -> stringResource(R.string.training_post_workout)
-        TrainingStatus.LOW_INTENSITY_INTERVAL,
-        TrainingStatus.HIGH_INTENSITY_INTERVAL,
-        TrainingStatus.RECOVERY_INTERVAL -> stringResource(R.string.training_interval)
-        else -> stringResource(R.string.training_other)
-    }
-}
-
-/** 0.1 km/h or 0.1 mph per tap, matching typical treadmill consoles. Rapid taps are coalesced. */
-private const val SPEED_STEPS_PER_TAP = 1

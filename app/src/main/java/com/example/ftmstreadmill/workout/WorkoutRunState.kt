@@ -3,6 +3,7 @@ package com.example.ftmstreadmill.workout
 import com.example.ftmstreadmill.workout.model.PlannedSegment
 import com.example.ftmstreadmill.workout.model.Session
 import com.example.ftmstreadmill.workout.model.Workout
+import com.example.ftmstreadmill.workout.model.SegmentEnd
 import com.example.ftmstreadmill.workout.model.WorkoutPlan
 import kotlin.math.ceil
 
@@ -50,6 +51,10 @@ sealed interface WorkoutRunState {
         val inclineOverridePercent: Double? = null,
         val distanceMeters: Double = 0.0,
         val kcal: Int? = null,
+        /** Distance covered in the current segment; ends a distance segment. */
+        val segmentDistanceMeters: Double = 0.0,
+        /** Just run: a one-segment workout built on the Treadmill tab. */
+        val freeRun: Boolean = false,
     ) : WorkoutRunState {
         val current: PlannedSegment get() = plan.segments[index]
         val next: PlannedSegment? get() = plan.segments.getOrNull(index + 1)
@@ -57,19 +62,50 @@ sealed interface WorkoutRunState {
         val targetInclinePercent: Double get() = inclineOverridePercent ?: current.inclinePercent
         val isAdjusted: Boolean get() = speedOverrideKmh != null || inclineOverridePercent != null
 
+        /** Distance left in a distance segment; null for time and open segments. */
+        val segmentRemainingMeters: Double?
+            get() = current.distanceMeters?.let { (it - segmentDistanceMeters).coerceAtLeast(0.0) }
+
+        /**
+         * Time left in the segment. For a distance segment it's an estimate at the current target speed; an open
+         * segment has none (0), so show [segmentElapsedMs] instead.
+         */
         val segmentRemainingSec: Int
-            get() = ceil((current.durationSec * 1000L - segmentElapsedMs).coerceAtLeast(0) / 1000.0).toInt()
+            get() = when (current.ends) {
+                SegmentEnd.TIME -> ceil((current.durationSec * 1000L - segmentElapsedMs).coerceAtLeast(0) / 1000.0).toInt()
+                SegmentEnd.DISTANCE -> {
+                    val mps = targetSpeedKmh / 3.6
+                    if (mps <= 0.0) current.durationSec else ceil(segmentRemainingMeters!! / mps).toInt()
+                }
+                SegmentEnd.OPEN -> 0
+            }
 
         val segmentProgress: Float
-            get() = (segmentElapsedMs / (current.durationSec * 1000f)).coerceIn(0f, 1f)
+            get() = when (current.ends) {
+                SegmentEnd.TIME -> (segmentElapsedMs / (current.durationSec * 1000f)).coerceIn(0f, 1f)
+                SegmentEnd.DISTANCE -> (segmentDistanceMeters / current.distanceMeters!!).toFloat().coerceIn(0f, 1f)
+                SegmentEnd.OPEN -> 0f
+            }
 
-        /** Planned time remaining, which ignores pauses and skipped time. */
+        /** True once the segment's time or distance is used up; never for an open segment. */
+        val segmentComplete: Boolean
+            get() = when (current.ends) {
+                SegmentEnd.TIME -> segmentElapsedMs >= current.durationSec * 1000L
+                SegmentEnd.DISTANCE -> segmentDistanceMeters >= current.distanceMeters!!
+                SegmentEnd.OPEN -> false
+            }
+
+        /** Whether [totalRemainingSec] means anything: not when an open segment is ahead or running. */
+        val hasKnownEnd: Boolean
+            get() = plan.segments.drop(index).none { it.open }
+
+        /** Planned time remaining, which ignores pauses and skipped time. Estimates distance segments. */
         val totalRemainingSec: Int
-            get() = (plan.totalSec - plan.startOffsets[index]) - (current.durationSec - segmentRemainingSec)
+            get() = (plan.totalSec - plan.startOffsets[index] - current.durationSec) + segmentRemainingSec
 
         /** Position along the plan, 0..1. */
         val planProgress: Float
-            get() = ((plan.startOffsets[index] * 1000L + segmentElapsedMs) / (plan.totalSec * 1000f)).coerceIn(0f, 1f)
+            get() = ((plan.startOffsets[index] + current.durationSec * segmentProgress) / plan.totalSec.toFloat()).coerceIn(0f, 1f)
     }
 
     /** Shown as the summary until dismissed. [session] has its stored id. */

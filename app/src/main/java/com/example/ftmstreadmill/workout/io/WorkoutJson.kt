@@ -98,7 +98,14 @@ object WorkoutJson {
     }
 
     private fun checkSegment(segment: Segment, label: String, units: SpeedUnit) {
-        if (segment.durationSec !in 1..MAX_SEGMENT_SEC) {
+        val distance = segment.distance
+        if (distance != null) {
+            val max = units.distanceFromMeters(MAX_SEGMENT_METERS)
+            if (distance.isNaN() || distance <= 0.0 || distance > max) {
+                throw WorkoutFormatException("$label: distance ${distance.fmt()} must be above 0 and at most ${max.fmt()}")
+            }
+        } else if (segment.durationSec !in 0..MAX_SEGMENT_SEC) {
+            // 0 (no duration) means the segment runs until skipped.
             throw WorkoutFormatException("$label: duration must be between 0:01 and ${DurationSerializer.format(MAX_SEGMENT_SEC)}")
         }
         val maxSpeed = units.fromKmh(MAX_SPEED_KMH)
@@ -123,6 +130,7 @@ object WorkoutJson {
     const val MIME_TYPE = "application/json"
     const val MAX_REPEATS = 99
     const val MAX_SEGMENT_SEC = 4 * 3600
+    const val MAX_SEGMENT_METERS = 50_000.0
     const val MAX_SPEED_KMH = 30.0
     const val MIN_INCLINE = -10.0
     const val MAX_INCLINE = 40.0

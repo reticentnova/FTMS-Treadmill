@@ -7,6 +7,8 @@ import com.example.ftmstreadmill.ui.theme.ThemePresets
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -17,19 +19,27 @@ class SettingsRepositoryThemeTest {
     private suspend fun theme() = repository.settings.first().theme
 
     @Test
-    fun defaultsToWallpaperThemeFollowingSystem() = runTest {
+    fun defaultsToDeckThemeFollowingSystem() = runTest {
         assertEquals(ThemeSettings(), theme())
-        assertNull(ThemePresets.colorsFor(theme()))
+        assertEquals(ThemeSettings.PRESET_DECK, theme().presetId)
+        assertEquals(ThemeSettings.PRESET_DECK, ThemePresets.presetFor(theme()).id)
+        assertFalse(ThemePresets.isWallpaper(theme()))
+    }
+
+    @Test
+    fun wallpaperIsWallpaper() = runTest {
+        repository.setThemePreset(ThemeSettings.PRESET_DYNAMIC)
+        assertTrue(ThemePresets.isWallpaper(theme()))
     }
 
     @Test
     fun presetAndDarkModeRoundTrip() = runTest {
-        repository.setThemePreset("forest")
+        repository.setThemePreset("trail")
         repository.setDarkMode(DarkMode.DARK)
 
-        assertEquals("forest", theme().presetId)
+        assertEquals("trail", theme().presetId)
         assertEquals(DarkMode.DARK, theme().darkMode)
-        assertEquals(ThemePresets.all.first { it.id == "forest" }.colors, ThemePresets.colorsFor(theme()))
+        assertEquals("trail", ThemePresets.presetFor(theme()).id)
     }
 
     @Test
@@ -39,7 +49,6 @@ class SettingsRepositoryThemeTest {
 
         assertEquals(ThemeSettings.PRESET_CUSTOM, theme().presetId)
         assertEquals(colors, theme().custom)
-        assertEquals(colors, ThemePresets.colorsFor(theme()))
     }
 
     @Test
@@ -50,7 +59,13 @@ class SettingsRepositoryThemeTest {
         }
 
         assertEquals(DarkMode.SYSTEM, theme().darkMode)
-        assertNull(ThemePresets.colorsFor(theme()))
+        assertEquals(ThemeSettings.PRESET_DECK, ThemePresets.presetFor(theme()).id)
+    }
+
+    @Test
+    fun retiredPresetsFallBackToDeck() = runTest {
+        repository.setThemePreset("forest")
+        assertEquals(ThemeSettings.PRESET_DECK, ThemePresets.presetFor(theme()).id)
     }
 
     @Test

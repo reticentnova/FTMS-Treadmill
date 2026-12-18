@@ -8,6 +8,7 @@ import com.example.ftmstreadmill.data.TreadmillController
 import com.example.ftmstreadmill.data.TreadmillEvent
 import com.example.ftmstreadmill.di.ApplicationScope
 import com.example.ftmstreadmill.ftms.model.MachineStatus
+import com.example.ftmstreadmill.workout.model.SegmentEnd
 import com.example.ftmstreadmill.workout.model.EndReason
 import com.example.ftmstreadmill.workout.model.SegmentResult
 import com.example.ftmstreadmill.workout.model.Session
@@ -58,7 +59,7 @@ class WorkoutEngine @Inject constructor(
     val events: Flow<WorkoutEvent> = _events.asSharedFlow()
 
     private sealed interface Msg {
-        data class Start(val workoutId: Long?, val workout: Workout, val countdown: Boolean) : Msg
+        data class Start(val workoutId: Long?, val workout: Workout, val countdown: Boolean, val freeRun: Boolean = false) : Msg
         data class CountdownTick(val secondsLeft: Int) : Msg
         data object BeginRunning : Msg
         data object Tick : Msg
@@ -115,7 +116,10 @@ class WorkoutEngine @Inject constructor(
         var inclineIntegral: Double = 0.0,
         var inclineMs: Long = 0,
         var distance: Double = 0.0,
+        /** The user changed speed or incline in the app. */
         var adjusted: Boolean = false,
+        /** How long speed or incline differed from the plan, whoever changed it. */
+        var offPlanMs: Long = 0,
     )
 
     init {
@@ -141,8 +145,9 @@ class WorkoutEngine @Inject constructor(
 
     // ---- Public API ---------------------------------------------------------------------------
 
-    fun start(workoutId: Long?, workout: Workout, countdown: Boolean = true) =
-        send(Msg.Start(workoutId, workout, countdown))
+    /** [freeRun] is Just run: speed changes are the point, so they aren't flagged as adjustments. */
+    fun start(workoutId: Long?, workout: Workout, countdown: Boolean = true, freeRun: Boolean = false) =
+        send(Msg.Start(workoutId, workout, countdown, freeRun))
 
     fun pause() = send(Msg.Pause(PauseReason.USER, sendCommand = true))
 
@@ -226,7 +231,7 @@ class WorkoutEngine @Inject constructor(
         lastCommandedSpeed = null
         lastCommandedIncline = null
         startedAtWall = clock.wallMs()
-        val active = WorkoutRunState.Active(msg.workoutId, msg.workout, plan, RunPhase.COUNTDOWN, countdown = COUNTDOWN_SEC)
+        val active = WorkoutRunState.Active(msg.workoutId, msg.workout, plan, RunPhase.COUNTDOWN, countdown = COUNTDOWN_SEC, freeRun = msg.freeRun)
         _state.value = active
         if (!msg.countdown) {
             beginRunning(active, sendStart = true)
@@ -293,6 +298,7 @@ class WorkoutEngine @Inject constructor(
         val speed = data.speedKmh
         val incline = data.inclinePercent
         segment.activeMs += dt
+        if (!start.freeRun && start.isAdjusted) segment.offPlanMs += dt
         if (speed != null) {
             segment.speedIntegral += speed * dt
             segment.speedMs += dt
@@ -342,6 +348,7 @@ class WorkoutEngine @Inject constructor(
             elapsedMs = start.elapsedMs + dt,
             distanceMeters = start.distanceMeters + distanceDelta,
             kcal = kcalTotal,
+            segmentDistanceMeters = start.segmentDistanceMeters + distanceDelta,
         )
 
         // Belt stopped without a Machine Status notification (some treadmills never send one).
@@ -358,11 +365,12 @@ class WorkoutEngine @Inject constructor(
         }
 
         // Cross as many boundaries as the elapsed time covers.
-        while (state.segmentElapsedMs >= state.current.durationSec * 1000L) {
-            val overflow = state.segmentElapsedMs - state.current.durationSec * 1000L
+        while (state.segmentComplete) {
+            // Time segments carry the extra time into the next one; distance segments end where they are.
+            val overflow = if (state.current.ends == SegmentEnd.TIME) state.segmentElapsedMs - state.current.durationSec * 1000L else 0L
             closeSegment(state, skipped = false)
             if (state.next == null) {
-                _state.value = state.copy(segmentElapsedMs = state.current.durationSec * 1000L)
+                if (state.current.ends == SegmentEnd.TIME) _state.value = state.copy(segmentElapsedMs = state.current.durationSec * 1000L)
                 finish(EndReason.COMPLETED, sendStop = true)
                 return
             }
@@ -374,7 +382,7 @@ class WorkoutEngine @Inject constructor(
             lastCountdownAnnounced = secondsLeft
             _events.tryEmit(WorkoutEvent.Countdown(secondsLeft))
         }
-        if (!halfwayAnnounced && state.planProgress >= 0.5f) {
+        if (!halfwayAnnounced && state.hasKnownEnd && state.planProgress >= 0.5f) {
             halfwayAnnounced = true
             _events.tryEmit(WorkoutEvent.Halfway)
         }
@@ -385,6 +393,7 @@ class WorkoutEngine @Inject constructor(
         val next = state.copy(
             index = index,
             segmentElapsedMs = elapsedMs,
+            segmentDistanceMeters = 0.0,
             speedOverrideKmh = null,
             inclineOverridePercent = null,
         )
@@ -397,6 +406,8 @@ class WorkoutEngine @Inject constructor(
     }
 
     private fun closeSegment(state: WorkoutRunState.Active, skipped: Boolean) {
+        // Already recorded: finish() can tick once more after the last boundary closed the final segment.
+        if (results.size > state.index) return
         val acc = segment
         results += SegmentResult(
             planned = state.current,
@@ -406,7 +417,8 @@ class WorkoutEngine @Inject constructor(
             avgSpeedKmh = if (acc.speedMs > 0) acc.speedIntegral / acc.speedMs else null,
             avgInclinePercent = if (acc.inclineMs > 0) acc.inclineIntegral / acc.inclineMs else null,
             distanceMeters = acc.distance,
-            adjusted = acc.adjusted,
+            // Changes made on the treadmill only count once they last; its own target echoes and ramps are brief.
+            adjusted = acc.adjusted || acc.offPlanMs >= EXTERNAL_ADJUST_MIN_MS,
             skipped = skipped,
         )
     }
@@ -481,7 +493,9 @@ class WorkoutEngine @Inject constructor(
 
     private suspend fun finish(reason: EndReason, sendStop: Boolean) {
         val active = _state.value as? WorkoutRunState.Active ?: return
-        if (active.phase == RunPhase.RUNNING) tick(active)
+        // Catch up on time since the last tick, unless the last boundary already closed the final segment and
+        // called us: ticking then would cross that boundary again and call finish() again.
+        if (active.phase == RunPhase.RUNNING && results.size <= active.index) tick(active)
         // tick() may already have finished the workout at the last boundary.
         val current = _state.value as? WorkoutRunState.Active ?: return
         stopClock()
@@ -553,7 +567,7 @@ class WorkoutEngine @Inject constructor(
     private fun overrideSpeed(active: WorkoutRunState.Active, kmh: Double) {
         val target = controller.treadmillState.value.speedRange.clampAndSnap(kmh)
         lastCommandedSpeed = target
-        segment.adjusted = true
+        if (!active.freeRun) segment.adjusted = true
         _state.value = active.copy(speedOverrideKmh = target.takeUnless { near(it, active.current.speedKmh) })
         if (active.phase != RunPhase.RUNNING) return
         speedJob?.cancel()
@@ -566,7 +580,7 @@ class WorkoutEngine @Inject constructor(
     private fun overrideIncline(active: WorkoutRunState.Active, percent: Double) {
         val target = controller.treadmillState.value.inclineRange.clampAndSnap(percent)
         lastCommandedIncline = target
-        segment.adjusted = true
+        if (!active.freeRun) segment.adjusted = true
         _state.value = active.copy(inclineOverridePercent = target.takeUnless { near(it, active.current.inclinePercent) })
         if (active.phase != RunPhase.RUNNING) return
         inclineJob?.cancel()
@@ -582,7 +596,6 @@ class WorkoutEngine @Inject constructor(
         val commanded = lastCommandedSpeed
         if (commanded != null && near(kmh, commanded)) return
         lastCommandedSpeed = kmh
-        segment.adjusted = true
         _state.value = active.copy(speedOverrideKmh = kmh.takeUnless { near(it, active.current.speedKmh) })
     }
 
@@ -591,7 +604,6 @@ class WorkoutEngine @Inject constructor(
         val commanded = lastCommandedIncline
         if (commanded != null && near(percent, commanded)) return
         lastCommandedIncline = percent
-        segment.adjusted = true
         _state.value = active.copy(inclineOverridePercent = percent.takeUnless { near(it, active.current.inclinePercent) })
     }
 
@@ -631,6 +643,9 @@ class WorkoutEngine @Inject constructor(
         const val SAMPLE_INTERVAL_MS = 10_000L
         const val MIN_SAVED_MS = 1_000L
         private const val TOLERANCE = 0.05
+
+        /** A speed or incline set on the treadmill must last this long to mark the segment as adjusted. */
+        const val EXTERNAL_ADJUST_MIN_MS = 10_000L
         private const val DEFAULT_INCLINE_STEP = 0.5
     }
 }

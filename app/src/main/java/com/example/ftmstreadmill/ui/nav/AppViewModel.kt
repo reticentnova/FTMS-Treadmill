@@ -35,14 +35,22 @@ class AppViewModel @Inject constructor(
     val engine: WorkoutEngine,
     private val workouts: WorkoutRepository,
     settings: SettingsRepository,
+    undoMessages: com.example.ftmstreadmill.ui.common.UndoMessages,
     @ApplicationContext private val context: Context,
 ) : ViewModel() {
+    /** Deletions made on screens that have closed; shown with Undo in the shell's snackbar. */
+    val undoEvents = undoMessages.events
+
+    fun runUndo(event: com.example.ftmstreadmill.ui.common.UndoEvent) {
+        viewModelScope.launch { event.undo() }
+    }
+
     val runState = engine.state
 
     val imperial = settings.settings.map { it.useImperialUnits }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
-    /** Null until the stored theme has loaded, so the first frame isn't drawn in the wrong colours. */
+    /** Null until the stored theme has loaded, so the first frame isn't drawn in the wrong colors. */
     val theme: StateFlow<ThemeSettings?> = settings.settings.map { it.theme }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 

@@ -28,13 +28,7 @@ If you denied the permission earlier, tap **Open settings** and allow *Nearby de
 2. Tap **Connect**. The **Nearby treadmills** sheet lists FTMS treadmills in range, with their signal strength.
 3. Tap your treadmill. The status card shows **Connecting…**, then **Connected**.
 
-The app remembers this treadmill and reconnects to it automatically next time. You can change that behavior from the **⋮** menu on the Treadmill tab:
-
-| Menu option | What it does |
-| --- | --- |
-| **Use miles** | Switches between mph / miles and km/h / kilometers. |
-| **Auto-reconnect** | Reconnects automatically if the connection drops or when you reopen the app. |
-| **Forget treadmill** | Clears the saved treadmill so you can pick a different one. |
+The app remembers this treadmill and reconnects to it automatically next time. To turn that off, or to forget the treadmill so you can pick a different one, open **Settings** → **Treadmill**.
 
 While you're connected, a notification shows the current speed and has **Stop belt** and **Disconnect** buttons, so you can control the treadmill without opening the app.
 
@@ -46,17 +40,18 @@ While you're connected, a notification shows the current speed and has **Stop be
 
 The **Treadmill** tab shows live data from the treadmill:
 
-- **Speed** and **Incline**
-- **Distance**, **Time** and **Pace**
-- **Calories**, **Heart rate** and **Status**, when the treadmill reports them
+- **Speed** (in blue) and **Incline** (in amber), in large numbers you can read from the belt
+- **Distance**, **Time**, **Pace**, **Calories** and **Heart rate**, but only the ones your treadmill reports
 
 Below the stats are the controls:
 
-- **Speed**: tap **−** / **+** to adjust by 0.1 mph (or 0.1 km/h), or tap a shortcut (2, 3, 4, 6 mph or 3, 5, 8, 10 km/h) to jump straight to that speed.
-- **Incline**: tap **−** / **+** to adjust.
-- **Start**, **Pause** and **STOP** control the belt.
+- **Speed**: tap **−** / **+** to adjust by 0.1 mph (or 0.1 km/h), or tap a shortcut to jump straight to that speed. The shortcut matching the current target is filled in.
+- **Incline**: tap **−** / **+** to adjust, or tap a shortcut.
+- **Just run** records a run without building a workout. Pick a time or distance goal, or none, and it starts at the current speed and incline. The run is saved to History like any workout.
+- **Pause** / **Resume** pause the belt.
+- **Stop belt** stops it. The button is only active while the belt is moving; otherwise it's outlined in gray with *The belt isn't moving* underneath.
 
-A dash (**–**) means the treadmill isn't sending that value right now.
+Change the shortcuts in **Settings** → **Shortcuts**. Speed shortcuts are kept separately for mph and km/h, so switching units never gives you values like 3.1.
 
 <br clear="right">
 
@@ -95,6 +90,14 @@ You can leave the workout screen while a workout runs. A bar at the bottom of th
 
 <br clear="right">
 
+### During a workout
+
+- The workout profile scrolls under a marker as you go, like the belt under your feet. The ring counts down the current interval; for a distance interval it shows the distance left, and for a **When I skip** interval the time so far.
+- The **Speed** and **Incline** tiles change targets for the current interval only, with the same shortcuts as the Treadmill tab. A changed value shows what was planned.
+- Tap the **eye** icon for the glanceable view: time left, speed and incline in very large numbers and a full-width **Pause**. The app remembers which view you used last.
+- Tap the **lock** to stop accidental taps. Everything except **Pause** is disabled; hold the lock for a second to unlock.
+- Turn the phone sideways for a landscape layout. On tablets and unfolded phones, Workouts and History show the list and the details side by side.
+
 ### Creating and editing workouts
 
 <img src="docs/screenshots/editor.png" width="240" align="right" alt="Workout editor">
@@ -108,7 +111,7 @@ In the editor:
 - Give the workout a **name** and, if you like, a **description**.
 - Turn the **Warmup** and **Cooldown** on or off, and tap them to change their duration, speed and incline.
 - Tap **+ Interval** to add a single interval, or **Repeat block** to add a group of intervals that repeats. Use **−** / **+** on a block to set how many times it repeats.
-- Tap an interval to expand it and set its duration, speed and incline.
+- Tap an interval to expand it. Under **Ends after**, choose **Time**, **Distance** or **When I skip**, then set the length, speed and incline. A distance interval shows roughly how long it takes at that speed; a **When I skip** interval runs until you tap **Skip** on the run screen.
 - Drag the **═** handle to reorder intervals.
 - The profile chart at the top updates as you edit.
 
@@ -120,10 +123,11 @@ Tap **Save** when you're done. If you close the editor without saving, the app a
 
 <img src="docs/screenshots/settings.png" width="240" align="right" alt="Settings">
 
-Tap the ⚙ icon on the Workouts tab to set:
+Tap the ⚙ icon on any tab to set:
 
-- **Appearance**: light or dark mode and the app's colors. See [Themes](#themes).
+- **Treadmill**: the saved treadmill and the speed and incline range it reports, **Reconnect automatically**, and **Forget this treadmill**.
 - **Units**: miles or kilometers.
+- **Appearance**: light or dark mode and the app's colors. See [Themes](#themes).
 - **Cues** during a workout:
   - **Beeps**: a 3–2–1 countdown before each interval change.
   - **Voice announcements**: reads out each interval's speed, incline and length.
@@ -144,7 +148,8 @@ You can change the app's colors in **Settings** → **Appearance**:
 
 - **Light or dark**: **System** follows your phone's setting. **Light** and **Dark** always use that mode.
 - **Colors**: each theme is a main color and an accent color. The app works out the rest of its colors from those two, in both light and dark mode.
-  - **Wallpaper** (the default) uses colors from your phone's wallpaper.
+  - **Deck** (the default) is the app's own graphite theme. Speed is always blue and incline always amber, in every theme.
+  - **Wallpaper** uses colors from your phone's wallpaper.
   - **Ocean**, **Forest**, **Sunset**, **Grape**, **Graphite** and **Cherry** are ready-made themes.
   - **Custom** uses colors you choose.
 
@@ -165,19 +170,31 @@ There's one custom theme. Saving replaces the colors you had before.
 
 ## History
 
-The **History** tab lists your completed workouts, with a summary of **This week** at the top. Tap a workout to see:
+The **History** tab starts with how you're doing:
 
-- Total time, distance, average speed and calories.
-- A chart comparing the planned profile with your actual average speed in each segment.
-- Which intervals you completed or skipped, and whether you ended early.
+- **This week**: a ring showing workouts done against your weekly goal (set it in **Settings** → **Workouts**), your time and distance this week, and your streak of weeks with at least one workout.
+- **Trends**: distance or time per week or per month. The current week or month is the solid bar.
+- **Records**: your longest and farthest workouts, and your fastest mile and 3 miles (or fastest 1 km and 5 km in kilometers).
 
-From there you can **Run again**, **Send to Health Connect**, or delete the record. Deleting a record from History doesn't remove anything you've already sent to Health Connect.
+Below that are your workouts by month. Tap one to see:
+
+- Time, distance, average pace and speed, calories, and **Climb** (worked out from your speed and incline).
+- A chart of speed (blue line) and incline (amber area) over the workout.
+- **Splits** per mile or per kilometer, following your units setting.
+- A chart comparing the planned profile with your actual average speed in each segment, and which intervals you completed, adjusted or skipped.
+
+From there you can **Run again**, **Send to Health Connect**, or delete the record. Deleting shows **Undo** for a few seconds. Deleting a record from History doesn't remove anything you've already sent to Health Connect.
 
 ## Health Connect
 
 FTMS Treadmill can write finished workouts to Health Connect so other fitness apps can show them. It writes exercise sessions (with their intervals), distance, calories burned (when the treadmill reports them) and speed. It **never reads** any of your health data.
 
 To export one workout, open it in History and tap **Send to Health Connect**. The first time you do this, Health Connect asks you to allow access. To export every workout automatically, turn on **Send workouts automatically** in Settings.
+
+## Exporting and backing up
+
+- **Export a workout from History**: open it and tap the **share** icon. Choose **TCX** (Strava, Garmin Connect and most apps), **FIT** (Garmin and Zwift) or **CSV** (spreadsheets; columns use your units), or **Share summary image** to send a picture of the workout.
+- **Back up everything**: **Settings** → **Backup** → **Back up** saves your workouts and history to one file. **Restore** adds back anything that's missing; restoring the same file twice doesn't create duplicates.
 
 ## Importing and exporting workouts
 
@@ -191,7 +208,7 @@ Workouts are stored as plain JSON files, so you can back them up, share them, or
 ```json
 {
   "format": "ftms-workout",
-  "version": 1,
+  "version": 2,
   "name": "Rolling Hills",
   "description": "Alternate climbs and flats at a steady walking pace.",
   "units": "mph",
@@ -201,7 +218,7 @@ Workouts are stored as plain JSON files, so you can back them up, share them, or
       "repeat": 5,
       "intervals": [
         { "name": "Hill", "duration": "2:00", "speed": 3.2, "incline": 6 },
-        { "name": "Flat", "duration": "2:00", "speed": 3.4, "incline": 1 }
+        { "name": "Flat", "distance": 0.1, "speed": 3.4, "incline": 1 }
       ]
     }
   ],
@@ -217,6 +234,7 @@ Workouts are stored as plain JSON files, so you can back them up, share them, or
 | `warmup`, `cooldown` | Optional single segments. |
 | `intervals` | A list of segments and/or repeat blocks. A repeat block has a `repeat` count and its own `intervals` list. |
 | `duration` | `"m:ss"` (for example `"2:30"`) or a whole number of seconds. |
+| `distance` | Instead of `duration`: miles for `"mph"` files, kilometers for `"km/h"` files. A segment with neither runs until you tap **Skip**. |
 | `speed`, `incline` | Speed in `units`. Incline is a percentage and defaults to `0`. |
 | `name` (on a segment) | Optional label, such as `"Hill"`. |
 

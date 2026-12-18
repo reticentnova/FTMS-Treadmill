@@ -12,8 +12,11 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -84,9 +87,14 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.ftmstreadmill.R
+import com.example.ftmstreadmill.ui.common.SegmentedToggle
+import com.example.ftmstreadmill.ui.common.distanceUnitLabel
+import com.example.ftmstreadmill.workout.model.WorkoutPlan
+import com.example.ftmstreadmill.workout.model.SpeedUnit
+import com.example.ftmstreadmill.workout.model.SegmentEnd
 import com.example.ftmstreadmill.ui.common.DurationEditDialog
 import com.example.ftmstreadmill.ui.common.NumberEditDialog
-import com.example.ftmstreadmill.ui.common.ProfileChart
+import com.example.ftmstreadmill.ui.common.BeltProfile
 import com.example.ftmstreadmill.ui.common.Units
 import com.example.ftmstreadmill.ui.common.ValueStepper
 import com.example.ftmstreadmill.ui.common.WorkoutFormat
@@ -96,7 +104,7 @@ import com.example.ftmstreadmill.ui.workouts.workoutStats
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
-private enum class Field { DURATION, SPEED, INCLINE }
+private enum class Field { DURATION, DISTANCE, SPEED, INCLINE }
 
 private data class EditTarget(val key: Long, val field: Field, val segment: DraftSegment)
 
@@ -175,7 +183,7 @@ fun WorkoutEditorScreen(route: Route.Editor, onClose: () -> Unit, onSaved: (Long
             Surface(tonalElevation = 1.dp) {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
                     if (plan != null && plan.segments.isNotEmpty()) {
-                        ProfileChart(plan, Modifier.fillMaxWidth().height(56.dp), description = stringResource(R.string.profile_chart_description))
+                        BeltProfile(plan, Modifier.fillMaxWidth().height(56.dp), description = stringResource(R.string.profile_chart_description))
                         Text(workoutStats(plan, imperial), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 6.dp))
                     }
                 }
@@ -184,7 +192,8 @@ fun WorkoutEditorScreen(route: Route.Editor, onClose: () -> Unit, onSaved: (Long
                 state = listState,
                 contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.fillMaxSize(),
+                // Readable line lengths on tablets and unfolded phones.
+                modifier = Modifier.fillMaxSize().wrapContentWidth().widthIn(max = 640.dp),
             ) {
                 item(key = "name") {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -218,7 +227,7 @@ fun WorkoutEditorScreen(route: Route.Editor, onClose: () -> Unit, onSaved: (Long
                         imperial = imperial,
                         onToggle = { viewModel.toggleExpanded(draft.warmup.key) },
                     ) {
-                        SegmentFields(draft.warmup, unit, viewModel, onEdit = { field -> editing = EditTarget(draft.warmup.key, field, draft.warmup) })
+                        SegmentFields(draft.warmup, unit, viewModel, onEdit = { field -> editing = EditTarget(draft.warmup.key, field, draft.warmup) }, allowOpen = false)
                     }
                 }
                 item(key = "intervals-header") {
@@ -250,7 +259,6 @@ fun WorkoutEditorScreen(route: Route.Editor, onClose: () -> Unit, onSaved: (Long
                                     title = step.segment.name.ifBlank { stringResource(R.string.segment_interval_n, numbers[step.key] ?: 0) },
                                     expanded = state.expandedKey == step.key,
                                     imperial = imperial,
-                                    maxIncline = state.inclineMax,
                                     dragging = dragging,
                                     handle = handle,
                                     onToggle = { viewModel.toggleExpanded(step.key) },
@@ -275,11 +283,11 @@ fun WorkoutEditorScreen(route: Route.Editor, onClose: () -> Unit, onSaved: (Long
                 }
                 item(key = "add") {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        FilledTonalButton(onClick = viewModel::addInterval, modifier = Modifier.weight(1f).height(48.dp)) {
+                        FilledTonalButton(onClick = viewModel::addInterval, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
                             Icon(Icons.Default.Add, contentDescription = null)
                             Text(stringResource(R.string.add_interval), modifier = Modifier.padding(start = 6.dp))
                         }
-                        OutlinedButton(onClick = viewModel::addRepeat, modifier = Modifier.weight(1f).height(48.dp)) {
+                        OutlinedButton(onClick = viewModel::addRepeat, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
                             Icon(Icons.Default.Repeat, contentDescription = null)
                             Text(stringResource(R.string.add_repeat), modifier = Modifier.padding(start = 6.dp))
                         }
@@ -295,7 +303,7 @@ fun WorkoutEditorScreen(route: Route.Editor, onClose: () -> Unit, onSaved: (Long
                         imperial = imperial,
                         onToggle = { viewModel.toggleExpanded(draft.cooldown.key) },
                     ) {
-                        SegmentFields(draft.cooldown, unit, viewModel, onEdit = { field -> editing = EditTarget(draft.cooldown.key, field, draft.cooldown) })
+                        SegmentFields(draft.cooldown, unit, viewModel, onEdit = { field -> editing = EditTarget(draft.cooldown.key, field, draft.cooldown) }, allowOpen = false)
                     }
                 }
                 item(key = "bottom") { Spacer(Modifier.height(48.dp)) }
@@ -312,6 +320,13 @@ fun WorkoutEditorScreen(route: Route.Editor, onClose: () -> Unit, onSaved: (Long
                 initialSec = target.segment.durationSec,
                 onDismiss = close,
                 onConfirm = { sec -> viewModel.updateSegment(target.key) { it.copy(durationSec = sec) }; close() },
+            )
+            Field.DISTANCE -> NumberEditDialog(
+                title = stringResource(R.string.ends_distance),
+                initial = target.segment.distance.toString(),
+                unit = distanceUnitLabel(imperial),
+                onDismiss = close,
+                onConfirm = { v -> viewModel.updateSegment(target.key) { it.copy(distance = v) }; close() },
             )
             Field.SPEED -> NumberEditDialog(
                 title = stringResource(R.string.metric_speed),
@@ -346,18 +361,52 @@ fun WorkoutEditorScreen(route: Route.Editor, onClose: () -> Unit, onSaved: (Long
     }
 }
 
-/** Duration, speed and incline steppers for one segment. */
+/** How the segment ends (time, distance or skip), then its length, speed and incline. */
 @Composable
-private fun SegmentFields(segment: DraftSegment, speedUnit: String, viewModel: WorkoutEditorViewModel, onEdit: (Field) -> Unit) {
+private fun SegmentFields(
+    segment: DraftSegment,
+    speedUnit: String,
+    viewModel: WorkoutEditorViewModel,
+    onEdit: (Field) -> Unit,
+    allowOpen: Boolean = true,
+) {
+    val imperial = speedUnit == stringResource(R.string.unit_mph)
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        ValueStepper(
-            label = stringResource(R.string.duration),
-            value = Units.formatDuration(segment.durationSec),
-            unit = "",
-            onDecrease = { viewModel.stepDuration(segment.key, up = false) },
-            onIncrease = { viewModel.stepDuration(segment.key, up = true) },
-            onEdit = { onEdit(Field.DURATION) },
+        Text(stringResource(R.string.ends_after), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        val choices = buildList {
+            add(SegmentEnd.TIME to R.string.ends_time)
+            add(SegmentEnd.DISTANCE to R.string.ends_distance)
+            if (allowOpen) add(SegmentEnd.OPEN to R.string.ends_skip)
+        }
+        SegmentedToggle(
+            choices.map { (ends, label) -> ends to stringResource(label) },
+            segment.ends,
+            { viewModel.setEnds(segment.key, it) },
+            Modifier.fillMaxWidth(),
         )
+        when (segment.ends) {
+            SegmentEnd.TIME -> ValueStepper(
+                label = stringResource(R.string.duration),
+                value = Units.formatDuration(segment.durationSec),
+                unit = "",
+                onDecrease = { viewModel.stepDuration(segment.key, up = false) },
+                onIncrease = { viewModel.stepDuration(segment.key, up = true) },
+                onEdit = { onEdit(Field.DURATION) },
+            )
+            SegmentEnd.DISTANCE -> ValueStepper(
+                label = stringResource(R.string.ends_distance),
+                value = "%.2f".format(java.util.Locale.getDefault(), segment.distance),
+                unit = distanceUnitLabel(imperial),
+                onDecrease = { viewModel.stepDistance(segment.key, up = false) },
+                onIncrease = { viewModel.stepDistance(segment.key, up = true) },
+                onEdit = { onEdit(Field.DISTANCE) },
+            )
+            SegmentEnd.OPEN -> Text(
+                stringResource(R.string.ends_skip_hint),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
         ValueStepper(
             label = stringResource(R.string.metric_speed),
             value = WorkoutFormat.number(segment.speed),
@@ -374,6 +423,15 @@ private fun SegmentFields(segment: DraftSegment, speedUnit: String, viewModel: W
             onIncrease = { viewModel.stepIncline(segment.key, up = true) },
             onEdit = { onEdit(Field.INCLINE) },
         )
+        if (segment.ends == SegmentEnd.DISTANCE && segment.speed > 0) {
+            val units = if (imperial) SpeedUnit.MPH else SpeedUnit.KMH
+            val seconds = WorkoutPlan.estimateSeconds(units.distanceToMeters(segment.distance), units.toKmh(segment.speed))
+            Text(
+                stringResource(R.string.distance_estimate, Units.formatDuration(seconds)),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 
@@ -441,7 +499,7 @@ private fun BookendCard(
 ) {
     Card(
         modifier = Modifier.fillMaxWidth().animateContentSize(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
     ) {
         Row(
             Modifier.fillMaxWidth().clickable(enabled = enabled, onClick = onToggle).padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
@@ -455,7 +513,8 @@ private fun BookendCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Switch(checked = enabled, onCheckedChange = onEnabledChange)
+            // Named for TalkBack; the row itself expands the fields.
+            Switch(checked = enabled, onCheckedChange = onEnabledChange, modifier = Modifier.semantics { contentDescription = title })
         }
         AnimatedVisibility(enabled && expanded) {
             Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) { content() }
@@ -470,7 +529,6 @@ private fun IntervalCard(
     title: String,
     expanded: Boolean,
     imperial: Boolean,
-    maxIncline: Double,
     dragging: Boolean,
     handle: Modifier?,
     onToggle: () -> Unit,
@@ -478,12 +536,11 @@ private fun IntervalCard(
     content: @Composable () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    val accent = lerp(colors.primary, colors.tertiary, (segment.incline / maxOf(maxIncline, 1.0)).toFloat().coerceIn(0f, 1f))
-    val container = if (nested) colors.surfaceContainerLow else colors.surfaceContainerLowest
-    ElevatedCard(
+    // Flat tiles like the rest of the app; a shadow only while being dragged.
+    Card(
         modifier = Modifier.fillMaxWidth().animateContentSize(),
-        colors = CardDefaults.elevatedCardColors(containerColor = container),
-        elevation = CardDefaults.elevatedCardElevation(defaultElevation = if (dragging) 8.dp else if (nested) 0.dp else 1.dp),
+        colors = CardDefaults.cardColors(containerColor = colors.surfaceContainer),
+        elevation = CardDefaults.cardElevation(defaultElevation = if (dragging) 8.dp else 0.dp),
     ) {
         Row(
             Modifier.fillMaxWidth().clickable(onClick = onToggle).padding(vertical = 8.dp),
@@ -500,8 +557,7 @@ private fun IntervalCard(
             } else {
                 Spacer(Modifier.width(16.dp))
             }
-            Box(Modifier.size(10.dp).background(accent, CircleShape))
-            Column(Modifier.weight(1f).padding(start = 12.dp)) {
+            Column(Modifier.weight(1f).padding(start = 4.dp)) {
                 Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(draftSummary(segment, imperial), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
             }
@@ -535,7 +591,7 @@ private fun RepeatCard(
     Card(
         modifier = Modifier.fillMaxWidth().animateContentSize(),
         // Opaque, so SwipeToDelete's red background can't show through the card.
-        colors = CardDefaults.cardColors(containerColor = colors.secondaryContainer.copy(alpha = 0.5f).compositeOver(colors.surface)),
+        colors = CardDefaults.cardColors(containerColor = colors.surfaceContainerHigh),
         elevation = CardDefaults.cardElevation(defaultElevation = if (dragging) 8.dp else 0.dp),
     ) {
         Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -574,7 +630,6 @@ private fun RepeatCard(
                     title = segment.name.ifBlank { stringResource(R.string.segment_interval_n, firstNumber + i) },
                     expanded = state.expandedKey == segment.key,
                     imperial = state.imperial,
-                    maxIncline = state.inclineMax,
                     dragging = false,
                     handle = null,
                     onToggle = { viewModel.toggleExpanded(segment.key) },
@@ -610,11 +665,15 @@ private fun RepeatCard(
     }
 }
 
-/** "2:00 · 3.5 mph · 6%" for a draft, whose speed is already in display units. */
+/** "2:00, 3.5 mph, 6%" for a draft, whose speed is already in display units. */
 @Composable
 private fun draftSummary(segment: DraftSegment, imperial: Boolean): String = stringResource(
     R.string.segment_summary,
-    Units.formatDuration(segment.durationSec),
+    when (segment.ends) {
+        SegmentEnd.TIME -> Units.formatDuration(segment.durationSec)
+        SegmentEnd.DISTANCE -> "%.2f %s".format(java.util.Locale.getDefault(), segment.distance, distanceUnitLabel(imperial))
+        SegmentEnd.OPEN -> stringResource(R.string.until_skipped)
+    },
     WorkoutFormat.number(segment.speed),
     speedUnitLabel(imperial),
     WorkoutFormat.incline(segment.incline),

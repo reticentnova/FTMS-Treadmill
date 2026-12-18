@@ -4,6 +4,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import com.example.ftmstreadmill.R
 import com.example.ftmstreadmill.workout.model.PlannedSegment
+import com.example.ftmstreadmill.workout.model.SegmentEnd
+import kotlin.math.roundToInt
 import com.example.ftmstreadmill.workout.model.SegmentKind
 import com.example.ftmstreadmill.workout.model.SpeedUnit
 import java.util.Locale
@@ -40,13 +42,30 @@ fun segmentTitle(segment: PlannedSegment): String = when (segment.kind) {
     SegmentKind.INTERVAL -> segment.name ?: stringResource(R.string.segment_interval_n, segment.intervalNumber ?: 0)
 }
 
-/** "2:00 · 3.5 mph · 6%" */
+/** "2:00, 3.5 mph, 6%" */
 @Composable
 fun segmentSummary(durationSec: Int, speedKmh: Double, inclinePercent: Double, imperial: Boolean): String =
+    segmentSummaryFor(Units.formatDuration(durationSec), speedKmh, inclinePercent, imperial)
+
+/** Like [segmentSummary] but the length follows how the segment ends: "0.50 mi", "2:00" or "Until skipped". */
+@Composable
+fun segmentSummary(segment: PlannedSegment, imperial: Boolean): String =
+    segmentSummaryFor(segmentLength(segment.ends, segment.durationSec, segment.distanceMeters, imperial), segment.speedKmh, segment.inclinePercent, imperial)
+
+@Composable
+private fun segmentSummaryFor(length: String, speedKmh: Double, inclinePercent: Double, imperial: Boolean): String =
     stringResource(
         R.string.segment_summary,
-        Units.formatDuration(durationSec),
+        length,
         Units.formatSpeed(speedKmh, imperial),
         speedUnitLabel(imperial),
         WorkoutFormat.incline(inclinePercent),
     )
+
+/** How long a segment lasts, in the user's units. */
+@Composable
+fun segmentLength(ends: SegmentEnd, durationSec: Int, distanceMeters: Double?, imperial: Boolean): String = when (ends) {
+    SegmentEnd.TIME -> Units.formatDuration(durationSec)
+    SegmentEnd.DISTANCE -> "${Units.formatDistance(distanceMeters?.roundToInt(), imperial)} ${distanceUnitLabel(imperial)}"
+    SegmentEnd.OPEN -> stringResource(R.string.until_skipped)
+}

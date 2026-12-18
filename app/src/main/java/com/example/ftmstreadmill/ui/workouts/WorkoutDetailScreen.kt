@@ -61,8 +61,11 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.ftmstreadmill.R
+import com.example.ftmstreadmill.ui.common.WorkoutFormat
+import com.example.ftmstreadmill.ui.common.Units
+import androidx.compose.foundation.layout.heightIn
 import com.example.ftmstreadmill.data.ConnectionState
-import com.example.ftmstreadmill.ui.common.ProfileChart
+import com.example.ftmstreadmill.ui.common.BeltProfile
 import com.example.ftmstreadmill.ui.common.segmentSummary
 import com.example.ftmstreadmill.ui.nav.Route
 import com.example.ftmstreadmill.workout.io.WorkoutJson
@@ -91,7 +94,7 @@ fun WorkoutDetailScreen(
     val snackbar = remember { SnackbarHostState() }
     val resources = LocalResources.current
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
-    var confirmDelete by remember { mutableStateOf(false) }
+    val deletedText = stringResource(R.string.workout_deleted, state.workout?.name.orEmpty())
     var showBusy by remember { mutableStateOf(false) }
 
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(WorkoutJson.MIME_TYPE)) { uri ->
@@ -141,7 +144,7 @@ fun WorkoutDetailScreen(
                                         text = { Text(stringResource(R.string.delete)) },
                                         onClick = {
                                             menu = false
-                                            confirmDelete = true
+                                            viewModel.delete(deletedText, onBack)
                                         },
                                     )
                                 }
@@ -182,7 +185,7 @@ fun WorkoutDetailScreen(
                 workout.description?.let { item { Text(it, style = MaterialTheme.typography.bodyLarge) } }
                 item { Text(workoutStats(plan, state.imperial), style = MaterialTheme.typography.titleSmall) }
                 item {
-                    ProfileChart(
+                    BeltProfile(
                         plan,
                         Modifier.fillMaxWidth().height(140.dp),
                         description = stringResource(R.string.profile_chart_description),
@@ -200,20 +203,6 @@ fun WorkoutDetailScreen(
         }
     }
 
-    if (confirmDelete) {
-        AlertDialog(
-            onDismissRequest = { confirmDelete = false },
-            title = { Text(stringResource(R.string.delete_workout_title)) },
-            text = { Text(stringResource(R.string.delete_workout_body, state.workout?.name.orEmpty())) },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmDelete = false
-                    viewModel.delete(onBack)
-                }) { Text(stringResource(R.string.delete)) }
-            },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(stringResource(R.string.cancel)) } },
-        )
-    }
     if (showBusy) {
         AlertDialog(
             onDismissRequest = { showBusy = false },
@@ -244,7 +233,7 @@ private fun StartPanel(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             val connection = state.connection
-            val buttonModifier = Modifier.fillMaxWidth().height(56.dp)
+            val buttonModifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
             when {
                 state.isThisRunning -> Button(onClick = onOpenRunning, modifier = buttonModifier) {
                     Text(stringResource(R.string.open_workout), style = MaterialTheme.typography.titleMedium)
@@ -325,20 +314,30 @@ fun WorkoutStructure(workout: Workout, imperial: Boolean) {
     }
 }
 
+/** Name, length, speed in blue and incline in amber, matching the belt strip above. */
 @Composable
-private fun SegmentRow(title: String, segment: Segment, units: SpeedUnit, imperial: Boolean, intensity: Double?) {
-    val colors = MaterialTheme.colorScheme
-    val accent = intensity?.let { lerp(colors.primary, colors.tertiary, it.toFloat().coerceIn(0f, 1f)) } ?: colors.secondary.copy(alpha = 0.55f)
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-        Box(Modifier.width(6.dp).height(40.dp).background(accent, RoundedCornerShape(3.dp)))
-        Column(Modifier.padding(start = 12.dp)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge)
-            Text(
-                segmentSummary(segment.durationSec, units.toKmh(segment.speed), segment.incline, imperial),
-                style = MaterialTheme.typography.bodyMedium,
-                color = colors.onSurfaceVariant,
-            )
-        }
+private fun SegmentRow(title: String, segment: Segment, units: SpeedUnit, imperial: Boolean, @Suppress("UNUSED_PARAMETER") intensity: Double?) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp)) {
+        Text(title, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+        Text(
+            com.example.ftmstreadmill.ui.common.segmentLength(segment.ends, segment.durationSec, segment.distance?.let(units::distanceToMeters), imperial),
+            style = com.example.ftmstreadmill.ui.theme.Numerals.body,
+            modifier = Modifier.padding(start = 8.dp),
+        )
+        Text(
+            "${Units.formatSpeed(units.toKmh(segment.speed), imperial)} ${com.example.ftmstreadmill.ui.common.speedUnitLabel(imperial)}",
+            style = com.example.ftmstreadmill.ui.theme.Numerals.body,
+            color = com.example.ftmstreadmill.ui.theme.Ftms.colors.speed,
+            textAlign = androidx.compose.ui.text.style.TextAlign.End,
+            modifier = Modifier.width(84.dp),
+        )
+        Text(
+            "${WorkoutFormat.incline(segment.incline)}%",
+            style = com.example.ftmstreadmill.ui.theme.Numerals.body,
+            color = com.example.ftmstreadmill.ui.theme.Ftms.colors.incline,
+            textAlign = androidx.compose.ui.text.style.TextAlign.End,
+            modifier = Modifier.width(52.dp),
+        )
     }
 }
 
