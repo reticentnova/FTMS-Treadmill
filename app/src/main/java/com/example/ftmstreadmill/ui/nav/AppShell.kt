@@ -19,8 +19,10 @@ import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.Stairs
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Speed
+import androidx.compose.material.icons.outlined.Stairs
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -58,6 +60,7 @@ import com.example.ftmstreadmill.ui.control.ControlScreen
 import com.example.ftmstreadmill.ui.editor.WorkoutEditorScreen
 import com.example.ftmstreadmill.ui.history.HistoryScreen
 import com.example.ftmstreadmill.ui.history.SessionDetailScreen
+import com.example.ftmstreadmill.ui.programs.ProgramsScreen
 import com.example.ftmstreadmill.ui.run.ActiveWorkoutScreen
 import com.example.ftmstreadmill.ui.settings.SettingsScreen
 import com.example.ftmstreadmill.ui.workouts.WorkoutDetailScreen
@@ -70,11 +73,12 @@ private data class Tab(val route: Route, val label: Int, val selected: ImageVect
 private val tabs = listOf(
     Tab(Route.Control, R.string.tab_treadmill, Icons.Filled.Speed, Icons.Outlined.Speed),
     Tab(Route.Workouts, R.string.tab_workouts, Icons.AutoMirrored.Filled.DirectionsRun, Icons.AutoMirrored.Outlined.DirectionsRun),
+    Tab(Route.Programs, R.string.tab_programs, Icons.Filled.Stairs, Icons.Outlined.Stairs),
     Tab(Route.History, R.string.tab_history, Icons.Filled.History, Icons.Outlined.History),
 )
 
 /**
- * Top-level layout: an adaptive navigation bar (rail on wide screens) for the three tabs, hidden on
+ * Top-level layout: an adaptive navigation bar (rail on wide screens) for the four tabs, hidden on
  * full-screen destinations, plus a "now running" bar while a workout is active.
  */
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
@@ -157,6 +161,13 @@ fun AppShell(appViewModel: AppViewModel) {
                                     onBack = navigator::back,
                                     onEdit = { navigator.push(Route.Editor(workoutId = it)) },
                                     onCustomize = { navigator.push(Route.Editor(presetId = it)) },
+                                    onStarted = navigator::openRun,
+                                    onConnect = { navigator.selectTab(Route.Control) },
+                                )
+                            }
+                            entry<Route.Programs> {
+                                ProgramsScreen(
+                                    onOpenSettings = { navigator.push(Route.Settings) },
                                     onStarted = navigator::openRun,
                                     onConnect = { navigator.selectTab(Route.Control) },
                                 )

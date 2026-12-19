@@ -33,8 +33,10 @@ fun BeltProfile(
     progress: Float? = null,
     actualSpeedsKmh: List<Double?> = emptyList(),
     description: String? = null,
+    /** Draws every block in this one color, e.g. gray for a program run not reached yet. */
+    tint: androidx.compose.ui.graphics.Color? = null,
 ) {
-    val colors = Ftms.colors
+    val colors = Ftms.colors.let { if (tint != null) it.copy(speed = tint, incline = tint) else it }
     val marker = MaterialTheme.colorScheme.onSurface
     val total = plan.totalSec.coerceAtLeast(1)
     val maxSpeed = maxOf(plan.maxSpeedKmh, actualSpeedsKmh.filterNotNull().maxOrNull() ?: 0.0, MIN_SCALE_KMH)

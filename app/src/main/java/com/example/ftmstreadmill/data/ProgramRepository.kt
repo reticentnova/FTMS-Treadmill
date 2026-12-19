@@ -221,6 +221,15 @@ class ProgramRepository @Inject constructor(
         touch(program.program)
     }
 
+    /** Clears all progress and plans every run again from today. Sessions stay in History. */
+    suspend fun restart(programId: Long) = db.withTransaction {
+        val program = dao.get(programId) ?: return@withTransaction
+        val items = program.items.mapNotNull { it.toItem() }.map { it.copy(doneAt = null, sessionId = null) }
+        writeItems(program, ProgramScheduler.reflow(items, RunDays(program.program.runDays), today()))
+        val status = if (program.program.status == ProgramStatus.FINISHED.name) ProgramStatus.PAUSED.name else program.program.status
+        dao.updateProgram(program.program.copy(status = status, updatedAt = clock.wallMs()))
+    }
+
     // ---- Writing -------------------------------------------------------------------------------------------------
 
     private suspend fun touch(program: ProgramEntity) = dao.updateProgram(program.copy(updatedAt = clock.wallMs()))
