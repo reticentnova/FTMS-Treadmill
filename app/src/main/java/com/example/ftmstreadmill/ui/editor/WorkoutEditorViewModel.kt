@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.ftmstreadmill.data.SettingsRepository
+import com.example.ftmstreadmill.data.ProgramRepository
 import com.example.ftmstreadmill.data.TreadmillController
 import com.example.ftmstreadmill.data.WorkoutRepository
 import com.example.ftmstreadmill.ui.nav.Route
@@ -60,6 +61,7 @@ class WorkoutEditorViewModel @AssistedInject constructor(
     @Assisted private val route: Route.Editor,
     private val savedState: SavedStateHandle,
     private val repository: WorkoutRepository,
+    private val programs: ProgramRepository,
     private val settings: SettingsRepository,
     controller: TreadmillController,
 ) : ViewModel() {
@@ -69,7 +71,7 @@ class WorkoutEditorViewModel @AssistedInject constructor(
         fun create(route: Route.Editor): WorkoutEditorViewModel
     }
 
-    private val _state = MutableStateFlow(EditorUiState(isNew = route.workoutId == null))
+    private val _state = MutableStateFlow(EditorUiState(isNew = route.isNew))
     val state: StateFlow<EditorUiState> = _state.asStateFlow()
 
     private val _messages = Channel<EditorMessage>(Channel.BUFFERED)
@@ -98,6 +100,7 @@ class WorkoutEditorViewModel @AssistedInject constructor(
             }
         }
         val draft = restored ?: when {
+            route.programItemId != null -> programs.getItem(route.programItemId)?.workout?.let { EditorDraft.from(it, units, defaults, ::key) }
             route.workoutId != null -> repository.get(route.workoutId)?.workout?.let { EditorDraft.from(it, units, defaults, ::key) }
             route.presetId != null -> repository.preset(route.presetId)?.workout?.let { EditorDraft.from(it, units, defaults, ::key) }
             else -> null
@@ -108,10 +111,10 @@ class WorkoutEditorViewModel @AssistedInject constructor(
         val treadmill = controller.treadmillState.value
         _state.value = EditorUiState(
             loading = false,
-            isNew = route.workoutId == null,
+            isNew = route.isNew,
             draft = draft,
             dirty = restored != null || route.presetId != null,
-            expandedKey = if (route.workoutId == null && route.presetId == null) (draft.steps.firstOrNull()?.key) else null,
+            expandedKey = if (route.isNew && route.presetId == null) (draft.steps.firstOrNull()?.key) else null,
             speedMin = round1(units.fromKmh(maxOf(treadmill.speedRange.min, MIN_SPEED_KMH))),
             speedMax = round1(units.fromKmh(treadmill.speedRange.max)),
             inclineMin = treadmill.inclineRange.min,
@@ -356,7 +359,14 @@ class WorkoutEditorViewModel @AssistedInject constructor(
         _state.update { it.copy(saving = true) }
         viewModelScope.launch {
             try {
-                val id = repository.save(route.workoutId, draft.toWorkout())
+                val workout = draft.toWorkout()
+                val id = if (route.programItemId != null) {
+                    WorkoutJson.validate(workout)
+                    programs.updateRunWorkout(route.programItemId, workout)
+                    route.programItemId
+                } else {
+                    repository.save(route.workoutId, workout)
+                }
                 savedState.remove<String>(KEY_DRAFT)
                 _state.update { it.copy(saving = false, dirty = false) }
                 onSaved(id)
@@ -366,6 +376,8 @@ class WorkoutEditorViewModel @AssistedInject constructor(
             }
         }
     }
+
+    private val Route.Editor.isNew: Boolean get() = workoutId == null && programItemId == null
 
     private companion object {
         const val KEY_DRAFT = "draft"

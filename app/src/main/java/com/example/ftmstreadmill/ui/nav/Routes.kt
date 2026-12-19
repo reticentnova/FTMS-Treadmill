@@ -12,8 +12,18 @@ sealed interface Route : NavKey {
 
     @Serializable data class WorkoutDetail(val savedId: Long? = null, val presetId: String? = null) : Route
 
-    /** New workout when both ids are null; [presetId] starts from a copy of that preset. */
-    @Serializable data class Editor(val workoutId: Long? = null, val presetId: String? = null) : Route
+    /**
+     * New workout when all ids are null; [presetId] starts from a copy of that preset. [programItemId] edits one
+     * program run's own copy of its workout.
+     */
+    @Serializable data class Editor(val workoutId: Long? = null, val presetId: String? = null, val programItemId: Long? = null) : Route
+
+    /** Edits [programId], or builds a new program, starting with the saved workout or preset given, if any. */
+    @Serializable data class ProgramBuilder(
+        val programId: Long? = null,
+        val workoutId: Long? = null,
+        val presetId: String? = null,
+    ) : Route
 
     @Serializable data object Run : Route
     @Serializable data class SessionDetail(val sessionId: Long) : Route

@@ -68,6 +68,7 @@ import com.example.ftmstreadmill.data.ConnectionState
 import com.example.ftmstreadmill.ui.common.BeltProfile
 import com.example.ftmstreadmill.ui.common.segmentSummary
 import com.example.ftmstreadmill.ui.nav.Route
+import com.example.ftmstreadmill.ui.programs.AddToProgramSheet
 import com.example.ftmstreadmill.workout.io.WorkoutJson
 import com.example.ftmstreadmill.workout.model.Repeat
 import com.example.ftmstreadmill.workout.model.Segment
@@ -84,6 +85,7 @@ fun WorkoutDetailScreen(
     onCustomize: (String) -> Unit,
     onStarted: () -> Unit,
     onConnect: () -> Unit,
+    onNewProgram: (workoutId: Long?, presetId: String?) -> Unit,
 ) {
     val viewModel = hiltViewModel<WorkoutDetailViewModel, WorkoutDetailViewModel.Factory>(
         key = route.toString(),
@@ -96,6 +98,7 @@ fun WorkoutDetailScreen(
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val deletedText = stringResource(R.string.workout_deleted, state.workout?.name.orEmpty())
     var showBusy by remember { mutableStateOf(false) }
+    var addingToProgram by remember { mutableStateOf(false) }
 
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(WorkoutJson.MIME_TYPE)) { uri ->
         viewModel.writeExport(uri) { ok ->
@@ -130,6 +133,13 @@ fun WorkoutDetailScreen(
                                             viewModel.saveCopy()
                                             snackbar.showSnackbar(resources.getString(R.string.workout_copied, state.workout?.name.orEmpty()))
                                         }
+                                    },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.program_add_to)) },
+                                    onClick = {
+                                        menu = false
+                                        addingToProgram = true
                                     },
                                 )
                                 DropdownMenuItem(
@@ -201,6 +211,23 @@ fun WorkoutDetailScreen(
                 item { WorkoutStructure(workout, state.imperial) }
             }
         }
+    }
+
+    val workout = state.workout
+    if (addingToProgram && workout != null) {
+        AddToProgramSheet(
+            workout = workout,
+            sourceWorkoutId = state.savedId,
+            onDismiss = { addingToProgram = false },
+            onNewProgram = {
+                addingToProgram = false
+                onNewProgram(state.savedId, state.presetId)
+            },
+            onAdded = { name ->
+                addingToProgram = false
+                scope.launch { snackbar.showSnackbar(resources.getString(R.string.program_added, name)) }
+            },
+        )
     }
 
     if (showBusy) {

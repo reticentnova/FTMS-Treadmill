@@ -76,6 +76,7 @@ import com.example.ftmstreadmill.ui.common.distanceUnitLabel
 import com.example.ftmstreadmill.ui.nav.ImportResult
 import com.example.ftmstreadmill.workout.io.WorkoutJson
 import com.example.ftmstreadmill.workout.model.Workout
+import com.example.ftmstreadmill.ui.programs.AddToProgramSheet
 import com.example.ftmstreadmill.workout.model.WorkoutPlan
 import kotlinx.coroutines.launch
 
@@ -87,9 +88,11 @@ fun WorkoutsScreen(
     onNewWorkout: () -> Unit,
     onEdit: (Long) -> Unit,
     onOpenSettings: () -> Unit,
+    onNewProgram: (workoutId: Long?, presetId: String?) -> Unit,
     viewModel: WorkoutsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    var addingToProgram by remember { mutableStateOf<ProgramTarget?>(null) }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
@@ -201,6 +204,10 @@ fun WorkoutsScreen(
                                     onClick = { close(); viewModel.duplicate(preset.workout) },
                                 )
                                 DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.program_add_to)) },
+                                    onClick = { close(); addingToProgram = ProgramTarget(preset.workout, presetId = preset.id) },
+                                )
+                                DropdownMenuItem(
                                     text = { Text(stringResource(R.string.export)) },
                                     onClick = {
                                         close()
@@ -235,6 +242,10 @@ fun WorkoutsScreen(
                                     text = { Text(stringResource(R.string.duplicate)) },
                                     onClick = { close(); viewModel.duplicate(item.workout) },
                                 )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.program_add_to)) },
+                                    onClick = { close(); addingToProgram = ProgramTarget(item.workout, savedId = item.id) },
+                                )
                                 DropdownMenuItem(text = { Text(stringResource(R.string.export)) }, onClick = { close(); export(listOf(item.id)) })
                                 DropdownMenuItem(text = { Text(stringResource(R.string.delete)) }, onClick = { close(); viewModel.delete(item) })
                             },
@@ -244,7 +255,26 @@ fun WorkoutsScreen(
             }
         }
     }
+
+    addingToProgram?.let { target ->
+        AddToProgramSheet(
+            workout = target.workout,
+            sourceWorkoutId = target.savedId,
+            onDismiss = { addingToProgram = null },
+            onNewProgram = {
+                addingToProgram = null
+                onNewProgram(target.savedId, target.presetId)
+            },
+            onAdded = { name ->
+                addingToProgram = null
+                scope.launch { snackbar.showSnackbar(resources.getString(R.string.program_added, name)) }
+            },
+        )
+    }
 }
+
+/** The workout an Add to program sheet is open for. */
+private data class ProgramTarget(val workout: Workout, val savedId: Long? = null, val presetId: String? = null)
 
 @Composable
 private fun WorkoutList(content: LazyListScope.() -> Unit) {
