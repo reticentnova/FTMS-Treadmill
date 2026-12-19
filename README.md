@@ -63,7 +63,7 @@ Change the shortcuts in **Settings** → **Shortcuts**. Speed shortcuts are kept
 
 The **Workouts** tab has two lists:
 
-- **Presets**: built-in workouts that are ready to run, including *Beginner Walk*, *12-3-30 Incline Walk*, *Rolling Hills*, *Pyramid*, *HIIT 30/30* and *Couch to 5K: Week 1*.
+- **Presets**: built-in workouts that are ready to run, including *Beginner Walk*, *12-3-30 Incline Walk*, *Rolling Hills*, *Pyramid* and *HIIT 30/30*.
 - **My workouts**: workouts you've created or customized.
 
 Each card shows the workout's length, number of intervals and approximate distance, plus a profile chart. Taller bars are faster and darker bars are steeper.

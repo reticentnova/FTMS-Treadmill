@@ -83,12 +83,14 @@ data class ProgramItemEntity(
     val programId: Long,
     val week: Int,                  // 0-based week index; order within a week is `position`
     val position: Int,
-    val weekLabel: String?,         // "Week 5 again" after a repeat; null = "Week n"
+    val displayWeek: Int,           // week number shown; a repeated week keeps its number
+    val isRepeat: Boolean,          // shown as "Week 5 again" (from strings.xml, not stored text)
     val workoutJson: String,        // copy of the workout, ftms-workout format
     val sourceWorkoutId: Long?,     // library workout it was copied from, if any
     val plannedDate: Long?,         // epoch day; null when the program has no run days
     val doneAt: Long?,              // wall time it was marked done
     val sessionId: Long?,           // the run that completed it, if any
+    val milestone: String?,         // line shown after this run, from the preset file
 )
 ```
 
@@ -125,7 +127,7 @@ class over the bitmask), and `ProgramProgress` (done count, total, next item, cu
     order, from `from`. Each one lands on the next run day at least one day after the previous run, or on
     `startWith` for the first. Done items keep their dates.
   - `move(items, item, to)`: the item gets `to`, and the items after it reflow from `to`.
-  - `repeatWeek(items, week)`: inserts copies of that week's items right after it, labeled "Week n again", then
+  - `repeatWeek(items, week)`: inserts copies of that week's items right after it, marked as repeats ("Week n again"), then
     reflows.
   - `progress(items, today)` returns a `ProgramProgress`.
 - **`data/ProgramRepository.kt`**: observe programs and items, create from a preset or from builder input,

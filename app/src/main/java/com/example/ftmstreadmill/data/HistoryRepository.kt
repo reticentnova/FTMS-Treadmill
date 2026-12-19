@@ -43,12 +43,15 @@ class HistoryRepository @Inject constructor(
             segmentsJson = storage.encodeToString(segmentsSerializer, session.segments),
             samplesJson = storage.encodeToString(samplesSerializer, session.samples),
             healthConnectExported = session.healthConnectExported,
+            programItemId = session.programItemId,
         ),
     )
 
     suspend fun delete(id: Long) = dao.delete(id)
 
     suspend fun markExported(id: Long) = dao.markExported(id)
+
+    suspend fun setProgramItem(id: Long, itemId: Long?) = dao.setProgramItem(id, itemId)
 
     private fun SessionEntity.toSession() = Session(
         id = id,
@@ -68,6 +71,7 @@ class HistoryRepository @Inject constructor(
         segments = decodeOrEmpty(segmentsJson) { storage.decodeFromString(segmentsSerializer, it) },
         samples = decodeOrEmpty(samplesJson) { storage.decodeFromString(samplesSerializer, it) },
         healthConnectExported = healthConnectExported,
+        programItemId = programItemId,
     )
 
     private fun <T> decodeOrEmpty(text: String, decode: (String) -> List<T>): List<T> = try {

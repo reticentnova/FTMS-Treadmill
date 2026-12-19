@@ -12,6 +12,7 @@ import com.example.ftmstreadmill.ble.BleClient
 import com.example.ftmstreadmill.data.TreadmillController
 import com.example.ftmstreadmill.data.TreadmillRepository
 import com.example.ftmstreadmill.data.db.AppDatabase
+import com.example.ftmstreadmill.data.db.ProgramDao
 import com.example.ftmstreadmill.data.db.SessionDao
 import com.example.ftmstreadmill.data.db.WorkoutDao
 import com.example.ftmstreadmill.workout.Clock
@@ -62,6 +63,9 @@ object AppModule {
 
     @Provides
     fun provideSessionDao(db: AppDatabase): SessionDao = db.sessionDao()
+
+    @Provides
+    fun provideProgramDao(db: AppDatabase): ProgramDao = db.programDao()
 
     @Provides
     fun provideClock(): Clock = SystemClock

@@ -41,6 +41,8 @@ data class Session(
     val segments: List<SegmentResult>,
     val samples: List<SpeedSample>,
     val healthConnectExported: Boolean,
+    /** The program run this session was for, if any. */
+    val programItemId: Long? = null,
 ) {
     val completed: Boolean get() = endReason == EndReason.COMPLETED
 }

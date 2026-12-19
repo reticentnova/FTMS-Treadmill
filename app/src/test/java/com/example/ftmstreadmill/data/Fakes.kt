@@ -204,4 +204,7 @@ class FakeSessionDao : SessionDao {
     override suspend fun delete(id: Long) {
         rows.value = rows.value.filterNot { it.id == id }
     }
+    override suspend fun setProgramItem(id: Long, itemId: Long?) {
+        rows.value = rows.value.map { if (it.id == id) it.copy(programItemId = itemId) else it }
+    }
 }
