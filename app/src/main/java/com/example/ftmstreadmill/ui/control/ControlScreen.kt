@@ -85,6 +85,9 @@ import com.example.ftmstreadmill.ui.theme.Ftms
 import com.example.ftmstreadmill.ui.theme.PrimaryButtonShape
 import com.example.ftmstreadmill.workout.WorkoutRunState
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import com.example.ftmstreadmill.ui.programs.StartOutcome
 
 /**
  * The Treadmill tab. Connected: speed and incline readouts, the metrics the treadmill reports, steppers with
@@ -98,8 +101,12 @@ fun ControlScreen(
     onOpenRun: () -> Unit,
     viewModel: ControlViewModel = hiltViewModel(),
     justRun: JustRunViewModel = hiltViewModel(),
+    todayViewModel: TodayViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val today by todayViewModel.uiState.collectAsStateWithLifecycle()
+    var moveItemId by rememberSaveable { mutableStateOf<Long?>(null) }
+    val scope = rememberCoroutineScope()
     val runState by justRun.runState.collectAsStateWithLifecycle()
     var showJustRun by rememberSaveable { mutableStateOf(false) }
     val justRunName = stringResource(R.string.just_run)
@@ -186,6 +193,25 @@ fun ControlScreen(
 
                 if (state.showSafetyWarning) SafetyWarningCard(onDismiss = viewModel::dismissSafetyWarning)
 
+                if (today.visible) {
+                    val connectingText = stringResource(R.string.program_connecting)
+                    TodayCard(
+                        state = today,
+                        onStart = { item ->
+                            when (todayViewModel.start(item)) {
+                                StartOutcome.STARTED, StartOutcome.BUSY -> onOpenRun()
+                                StartOutcome.NOT_CONNECTED -> scope.launch {
+                                    askNotificationsOnce()
+                                    if (todayViewModel.connect()) snackbarHostState.showSnackbar(connectingText) else showPicker = true
+                                }
+                            }
+                        },
+                        onNotToday = { moveItemId = it.id },
+                        onRunEarly = { todayViewModel.move(it, today.today) },
+                        onDismissFinish = { todayViewModel.dismissFinish(it.id) },
+                    )
+                }
+
                 val connection = state.connection
                 if (connection is ConnectionState.Ready) {
                     StatusRow(
@@ -259,6 +285,19 @@ fun ControlScreen(
                 }
             },
             onDismiss = { showJustRun = false },
+        )
+    }
+
+    val moveItem = moveItemId?.let { id -> today.program?.items?.firstOrNull { it.id == id } }
+    if (moveItem != null) {
+        MoveRunSheet(
+            item = moveItem,
+            today = today.today,
+            onMove = { date ->
+                moveItemId = null
+                todayViewModel.move(moveItem, date)
+            },
+            onDismiss = { moveItemId = null },
         )
     }
 

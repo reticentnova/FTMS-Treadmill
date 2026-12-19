@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.ftmstreadmill.data.ConnectionState
 import com.example.ftmstreadmill.data.HistoryRepository
+import com.example.ftmstreadmill.data.ProgramRepository
 import com.example.ftmstreadmill.data.SettingsRepository
 import com.example.ftmstreadmill.data.Shortcuts
 import com.example.ftmstreadmill.data.TreadmillController
@@ -41,6 +42,7 @@ class ActiveWorkoutViewModel @Inject constructor(
     private val settings: SettingsRepository,
     private val history: HistoryRepository,
     private val exporter: HealthConnectExporter,
+    private val programs: ProgramRepository,
 ) : ViewModel() {
 
     val uiState: StateFlow<RunUiState> = combine(
@@ -82,11 +84,14 @@ class ActiveWorkoutViewModel @Inject constructor(
 
     fun done() = engine.dismiss()
 
-    /** Removes the just-finished session from history, e.g. after a false start. */
+    /** Removes the just-finished session from history, e.g. after a false start. A program run it counted is undone. */
     fun discard() {
         val finished = engine.state.value as? WorkoutRunState.Finished ?: return
         viewModelScope.launch {
-            if (finished.session.id != 0L) history.delete(finished.session.id)
+            val session = finished.session
+            val item = session.programItemId?.let { programs.getItem(it) }
+            if (item != null && item.done && item.sessionId == session.id) programs.setDone(item.id, done = false)
+            if (session.id != 0L) history.delete(session.id)
             engine.dismiss()
         }
     }

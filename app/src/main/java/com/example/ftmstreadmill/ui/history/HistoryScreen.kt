@@ -53,6 +53,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.graphics.toArgb
 import com.example.ftmstreadmill.R
+import com.example.ftmstreadmill.data.ProgramRunLabel
 import com.example.ftmstreadmill.ui.common.SegmentedToggle
 import androidx.compose.foundation.clickable
 import kotlinx.coroutines.launch
@@ -125,7 +126,9 @@ fun HistoryScreen(
                             modifier = Modifier.padding(top = 12.dp, bottom = 2.dp),
                         )
                     }
-                    items(sessions, key = { it.id }) { SessionRow(it, state.imperial) { onOpen(it.id) } }
+                    items(sessions, key = { it.id }) { session ->
+                        SessionRow(session, state.imperial, session.programItemId?.let(state.programRuns::get)) { onOpen(session.id) }
+                    }
                 }
             }
         }
@@ -281,7 +284,7 @@ private fun RecordsCard(state: HistoryUiState) {
 }
 
 @Composable
-private fun SessionRow(session: Session, imperial: Boolean, onClick: () -> Unit) {
+private fun SessionRow(session: Session, imperial: Boolean, programRun: ProgramRunLabel?, onClick: () -> Unit) {
     androidx.compose.material3.Card(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
@@ -301,6 +304,7 @@ private fun SessionRow(session: Session, imperial: Boolean, onClick: () -> Unit)
                     emphasized = session.completed,
                 )
             }
+            programRun?.let { ProgramRunLine(it) }
             Text(formatDateTime(session.startedAt), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(
                 listOfNotNull(
@@ -312,6 +316,23 @@ private fun SessionRow(session: Session, imperial: Boolean, onClick: () -> Unit)
             )
         }
     }
+}
+
+/** "Couch to 5k: Week 5, run 3" for a session that was a program run. */
+@Composable
+private fun ProgramRunLine(run: ProgramRunLabel) {
+    val name = stringResource(
+        if (run.isRepeat) R.string.program_run_name_again else R.string.program_run_name,
+        run.displayWeek,
+        run.position + 1,
+    )
+    Text(
+        stringResource(R.string.history_program_run, run.programName, name),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.primary,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
 }
 
 @Composable
@@ -398,6 +419,7 @@ fun SessionDetailScreen(sessionId: Long, onBack: () -> Unit, onStarted: () -> Un
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
+                    state.programRun?.let { ProgramRunLine(it) }
                     Text(formatDateTime(session.startedAt), style = MaterialTheme.typography.bodyLarge)
                     endReasonText(session.endReason)?.let {
                         Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

@@ -259,6 +259,18 @@ the renumbering in the pure `workout/ProgramEdit.kt` (tested in `ProgramEditTest
   - `WorkoutEngineTest`: a completed program run marks its item done, and an early end does not.
   - `ControlViewModelTest`: the Today card state for on track, behind, and next run later.
 
+**As built.** The Today card has its own `TodayViewModel` rather than growing `ControlViewModel`, and its rules
+(headline, week strip, move days, celebration headline, graduation run) are pure functions in
+`workout/ProgramToday.kt`, tested in `ProgramTodayTest` in place of the planned `ControlViewModelTest`. Not today
+offers the three days after today. The card hides while a workout runs. The finished card shows until its Done is
+tapped, tracked by the `program_finish_seen` setting. The celebration is `ui/run/ProgramMoment.kt` with
+`ProgramMomentViewModel`; it waits for the recorder to mark the run done before it shows, and its headline is fixed
+when the run is first seen done. The next-run tile shows the reminder time but makes no promise of a notification
+until phase 5. The graduation run copies the last run's walk, run and cool-down speeds, ends at 3.1 mi or 5 km
+following the units setting, and makes the program active again. Discard on the workout summary also undoes the
+program run it counted. History shows the program line on session rows and session detail, in the primary color;
+a session whose program was deleted shows no line.
+
 ## Phase 5: Reminders
 
 - New channel **Program reminders** (default importance), created in `FtmsApp` next to the connection channel.
