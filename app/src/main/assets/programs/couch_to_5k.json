@@ -1,0 +1,570 @@
+{
+  "format": "ftms-program",
+  "version": 1,
+  "name": "Couch to 5k",
+  "goal": "Run 30 minutes without stopping",
+  "description": "Nine weeks, three runs a week, from walking to 30 minutes of running. Run and walk times follow the NHS Couch to 5K plan.",
+  "runDays": [
+    "MONDAY",
+    "WEDNESDAY",
+    "FRIDAY"
+  ],
+  "reminder": "6:30",
+  "weeks": [
+    {
+      "repeat": 3,
+      "run": {
+        "name": "Couch to 5k week 1",
+        "description": "Run 1 min, walk 1:30. Eight runs.",
+        "units": "mph",
+        "warmup": {
+          "duration": "5:00",
+          "speed": 3.3,
+          "incline": 1
+        },
+        "intervals": [
+          {
+            "repeat": 7,
+            "intervals": [
+              {
+                "name": "Run",
+                "duration": "1:00",
+                "speed": 4.8,
+                "incline": 1
+              },
+              {
+                "name": "Walk",
+                "duration": "1:30",
+                "speed": 3.3,
+                "incline": 1
+              }
+            ]
+          },
+          {
+            "name": "Run",
+            "duration": "1:00",
+            "speed": 4.8,
+            "incline": 1
+          }
+        ],
+        "cooldown": {
+          "duration": "5:00",
+          "speed": 3.0,
+          "incline": 1
+        }
+      }
+    },
+    {
+      "repeat": 3,
+      "run": {
+        "name": "Couch to 5k week 2",
+        "description": "Run 1:30, walk 2 min. Six runs.",
+        "units": "mph",
+        "warmup": {
+          "duration": "5:00",
+          "speed": 3.3,
+          "incline": 1
+        },
+        "intervals": [
+          {
+            "repeat": 5,
+            "intervals": [
+              {
+                "name": "Run",
+                "duration": "1:30",
+                "speed": 4.8,
+                "incline": 1
+              },
+              {
+                "name": "Walk",
+                "duration": "2:00",
+                "speed": 3.3,
+                "incline": 1
+              }
+            ]
+          },
+          {
+            "name": "Run",
+            "duration": "1:30",
+            "speed": 4.8,
+            "incline": 1
+          }
+        ],
+        "cooldown": {
+          "duration": "5:00",
+          "speed": 3.0,
+          "incline": 1
+        }
+      }
+    },
+    {
+      "repeat": 3,
+      "run": {
+        "name": "Couch to 5k week 3",
+        "description": "Runs of 1:30 and 3 minutes.",
+        "units": "mph",
+        "warmup": {
+          "duration": "5:00",
+          "speed": 3.3,
+          "incline": 1
+        },
+        "intervals": [
+          {
+            "name": "Run",
+            "duration": "1:30",
+            "speed": 4.8,
+            "incline": 1
+          },
+          {
+            "name": "Walk",
+            "duration": "1:30",
+            "speed": 3.3,
+            "incline": 1
+          },
+          {
+            "name": "Run",
+            "duration": "3:00",
+            "speed": 4.8,
+            "incline": 1
+          },
+          {
+            "name": "Walk",
+            "duration": "3:00",
+            "speed": 3.3,
+            "incline": 1
+          },
+          {
+            "name": "Run",
+            "duration": "1:30",
+            "speed": 4.8,
+            "incline": 1
+          },
+          {
+            "name": "Walk",
+            "duration": "1:30",
+            "speed": 3.3,
+            "incline": 1
+          },
+          {
+            "name": "Run",
+            "duration": "3:00",
+            "speed": 4.8,
+            "incline": 1
+          }
+        ],
+        "cooldown": {
+          "duration": "5:00",
+          "speed": 3.0,
+          "incline": 1
+        }
+      }
+    },
+    {
+      "repeat": 3,
+      "run": {
+        "name": "Couch to 5k week 4",
+        "description": "Runs of 3 and 5 minutes.",
+        "units": "mph",
+        "warmup": {
+          "duration": "5:00",
+          "speed": 3.3,
+          "incline": 1
+        },
+        "intervals": [
+          {
+            "name": "Run",
+            "duration": "3:00",
+            "speed": 4.8,
+            "incline": 1
+          },
+          {
+            "name": "Walk",
+            "duration": "1:30",
+            "speed": 3.3,
+            "incline": 1
+          },
+          {
+            "name": "Run",
+            "duration": "5:00",
+            "speed": 4.8,
+            "incline": 1
+          },
+          {
+            "name": "Walk",
+            "duration": "2:30",
+            "speed": 3.3,
+            "incline": 1
+          },
+          {
+            "name": "Run",
+            "duration": "3:00",
+            "speed": 4.8,
+            "incline": 1
+          },
+          {
+            "name": "Walk",
+            "duration": "1:30",
+            "speed": 3.3,
+            "incline": 1
+          },
+          {
+            "name": "Run",
+            "duration": "5:00",
+            "speed": 4.8,
+            "incline": 1
+          }
+        ],
+        "cooldown": {
+          "duration": "5:00",
+          "speed": 3.0,
+          "incline": 1
+        }
+      }
+    },
+    {
+      "runs": [
+        {
+          "name": "Couch to 5k week 5, run 1",
+          "description": "Three 5-minute runs.",
+          "units": "mph",
+          "warmup": {
+            "duration": "5:00",
+            "speed": 3.3,
+            "incline": 1
+          },
+          "intervals": [
+            {
+              "name": "Run",
+              "duration": "5:00",
+              "speed": 4.8,
+              "incline": 1
+            },
+            {
+              "name": "Walk",
+              "duration": "3:00",
+              "speed": 3.3,
+              "incline": 1
+            },
+            {
+              "name": "Run",
+              "duration": "5:00",
+              "speed": 4.8,
+              "incline": 1
+            },
+            {
+              "name": "Walk",
+              "duration": "3:00",
+              "speed": 3.3,
+              "incline": 1
+            },
+            {
+              "name": "Run",
+              "duration": "5:00",
+              "speed": 4.8,
+              "incline": 1
+            }
+          ],
+          "cooldown": {
+            "duration": "5:00",
+            "speed": 3.0,
+            "incline": 1
+          }
+        },
+        {
+          "name": "Couch to 5k week 5, run 2",
+          "description": "Two 8-minute runs.",
+          "units": "mph",
+          "warmup": {
+            "duration": "5:00",
+            "speed": 3.3,
+            "incline": 1
+          },
+          "intervals": [
+            {
+              "name": "Run",
+              "duration": "8:00",
+              "speed": 4.8,
+              "incline": 1
+            },
+            {
+              "name": "Walk",
+              "duration": "5:00",
+              "speed": 3.3,
+              "incline": 1
+            },
+            {
+              "name": "Run",
+              "duration": "8:00",
+              "speed": 4.8,
+              "incline": 1
+            }
+          ],
+          "cooldown": {
+            "duration": "5:00",
+            "speed": 3.0,
+            "incline": 1
+          }
+        },
+        {
+          "name": "Couch to 5k week 5, run 3",
+          "description": "20 minutes without stopping.",
+          "units": "mph",
+          "warmup": {
+            "duration": "5:00",
+            "speed": 3.3,
+            "incline": 1
+          },
+          "intervals": [
+            {
+              "name": "Run",
+              "duration": "20:00",
+              "speed": 4.8,
+              "incline": 1
+            }
+          ],
+          "cooldown": {
+            "duration": "5:00",
+            "speed": 3.0,
+            "incline": 1
+          },
+          "milestone": "That was your first run without a walk break."
+        }
+      ]
+    },
+    {
+      "runs": [
+        {
+          "name": "Couch to 5k week 6, run 1",
+          "description": "Runs of 5, 8 and 5 minutes.",
+          "units": "mph",
+          "warmup": {
+            "duration": "5:00",
+            "speed": 3.3,
+            "incline": 1
+          },
+          "intervals": [
+            {
+              "name": "Run",
+              "duration": "5:00",
+              "speed": 4.8,
+              "incline": 1
+            },
+            {
+              "name": "Walk",
+              "duration": "3:00",
+              "speed": 3.3,
+              "incline": 1
+            },
+            {
+              "name": "Run",
+              "duration": "8:00",
+              "speed": 4.8,
+              "incline": 1
+            },
+            {
+              "name": "Walk",
+              "duration": "3:00",
+              "speed": 3.3,
+              "incline": 1
+            },
+            {
+              "name": "Run",
+              "duration": "5:00",
+              "speed": 4.8,
+              "incline": 1
+            }
+          ],
+          "cooldown": {
+            "duration": "5:00",
+            "speed": 3.0,
+            "incline": 1
+          }
+        },
+        {
+          "name": "Couch to 5k week 6, run 2",
+          "description": "Two 10-minute runs.",
+          "units": "mph",
+          "warmup": {
+            "duration": "5:00",
+            "speed": 3.3,
+            "incline": 1
+          },
+          "intervals": [
+            {
+              "name": "Run",
+              "duration": "10:00",
+              "speed": 4.8,
+              "incline": 1
+            },
+            {
+              "name": "Walk",
+              "duration": "3:00",
+              "speed": 3.3,
+              "incline": 1
+            },
+            {
+              "name": "Run",
+              "duration": "10:00",
+              "speed": 4.8,
+              "incline": 1
+            }
+          ],
+          "cooldown": {
+            "duration": "5:00",
+            "speed": 3.0,
+            "incline": 1
+          }
+        },
+        {
+          "name": "Couch to 5k week 6, run 3",
+          "description": "25 minutes without stopping.",
+          "units": "mph",
+          "warmup": {
+            "duration": "5:00",
+            "speed": 3.3,
+            "incline": 1
+          },
+          "intervals": [
+            {
+              "name": "Run",
+              "duration": "25:00",
+              "speed": 4.8,
+              "incline": 1
+            }
+          ],
+          "cooldown": {
+            "duration": "5:00",
+            "speed": 3.0,
+            "incline": 1
+          }
+        }
+      ]
+    },
+    {
+      "repeat": 3,
+      "run": {
+        "name": "Couch to 5k week 7",
+        "description": "25 minutes without stopping.",
+        "units": "mph",
+        "warmup": {
+          "duration": "5:00",
+          "speed": 3.3,
+          "incline": 1
+        },
+        "intervals": [
+          {
+            "name": "Run",
+            "duration": "25:00",
+            "speed": 4.8,
+            "incline": 1
+          }
+        ],
+        "cooldown": {
+          "duration": "5:00",
+          "speed": 3.0,
+          "incline": 1
+        }
+      }
+    },
+    {
+      "repeat": 3,
+      "run": {
+        "name": "Couch to 5k week 8",
+        "description": "28 minutes without stopping.",
+        "units": "mph",
+        "warmup": {
+          "duration": "5:00",
+          "speed": 3.3,
+          "incline": 1
+        },
+        "intervals": [
+          {
+            "name": "Run",
+            "duration": "28:00",
+            "speed": 4.8,
+            "incline": 1
+          }
+        ],
+        "cooldown": {
+          "duration": "5:00",
+          "speed": 3.0,
+          "incline": 1
+        }
+      }
+    },
+    {
+      "runs": [
+        {
+          "name": "Couch to 5k week 9",
+          "description": "30 minutes without stopping.",
+          "units": "mph",
+          "warmup": {
+            "duration": "5:00",
+            "speed": 3.3,
+            "incline": 1
+          },
+          "intervals": [
+            {
+              "name": "Run",
+              "duration": "30:00",
+              "speed": 4.8,
+              "incline": 1
+            }
+          ],
+          "cooldown": {
+            "duration": "5:00",
+            "speed": 3.0,
+            "incline": 1
+          }
+        },
+        {
+          "name": "Couch to 5k week 9",
+          "description": "30 minutes without stopping.",
+          "units": "mph",
+          "warmup": {
+            "duration": "5:00",
+            "speed": 3.3,
+            "incline": 1
+          },
+          "intervals": [
+            {
+              "name": "Run",
+              "duration": "30:00",
+              "speed": 4.8,
+              "incline": 1
+            }
+          ],
+          "cooldown": {
+            "duration": "5:00",
+            "speed": 3.0,
+            "incline": 1
+          }
+        },
+        {
+          "name": "Couch to 5k week 9",
+          "description": "30 minutes without stopping.",
+          "units": "mph",
+          "warmup": {
+            "duration": "5:00",
+            "speed": 3.3,
+            "incline": 1
+          },
+          "intervals": [
+            {
+              "name": "Run",
+              "duration": "30:00",
+              "speed": 4.8,
+              "incline": 1
+            }
+          ],
+          "cooldown": {
+            "duration": "5:00",
+            "speed": 3.0,
+            "incline": 1
+          },
+          "milestone": "Thirty minutes without stopping. That was the goal."
+        }
+      ]
+    }
+  ]
+}
