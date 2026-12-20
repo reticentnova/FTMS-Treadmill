@@ -107,6 +107,9 @@ fun ProgramsScreen(
     onOpenSettings: () -> Unit,
     onStarted: () -> Unit,
     onConnect: () -> Unit,
+    onNewProgram: () -> Unit,
+    onEditProgram: (Long) -> Unit,
+    onEditRun: (Long) -> Unit,
 ) {
     val viewModel = hiltViewModel<ProgramsViewModel>()
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -135,11 +138,12 @@ fun ProgramsScreen(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             TopAppBar(
-                title = { ProgramSwitcher(state, onSelect = viewModel::select, onStartPreset = { viewModel.startPreset(it) }) },
+                title = { ProgramSwitcher(state, onSelect = viewModel::select, onStartPreset = { viewModel.startPreset(it) }, onNewProgram = onNewProgram) },
                 actions = {
                     if (program != null) {
                         ProgramMenu(
                             program = program,
+                            onEdit = { onEditProgram(program.id) },
                             onActivate = { viewModel.activate(program.id) },
                             onPause = { viewModel.pause(program.id) },
                             onRestart = { confirmRestart = true },
@@ -155,7 +159,7 @@ fun ProgramsScreen(
     ) { padding ->
         when {
             state.loading -> Unit
-            program == null || progress == null -> EmptyPrograms(state, Modifier.padding(padding), onStart = { viewModel.startPreset(it) })
+            program == null || progress == null -> EmptyPrograms(state, Modifier.padding(padding), onStart = { viewModel.startPreset(it) }, onBuild = onNewProgram)
             else -> ProgramContent(
                 state = state,
                 program = program,
@@ -181,6 +185,10 @@ fun ProgramsScreen(
                 today = state.today,
                 onDismiss = { sheet = null },
                 onStart = { startRun(item) },
+                onEdit = {
+                    sheet = null
+                    onEditRun(item.id)
+                },
                 onMove = { date ->
                     sheet = null
                     viewModel.move(item, date)
@@ -249,7 +257,7 @@ fun ProgramsScreen(
 // ---- Top bar -----------------------------------------------------------------------------------------------------
 
 @Composable
-private fun ProgramSwitcher(state: ProgramsUiState, onSelect: (Long) -> Unit, onStartPreset: (String) -> Unit) {
+private fun ProgramSwitcher(state: ProgramsUiState, onSelect: (Long) -> Unit, onStartPreset: (String) -> Unit, onNewProgram: () -> Unit) {
     val program = state.selected
     if (program == null) {
         Text(stringResource(R.string.tab_programs))
@@ -278,7 +286,15 @@ private fun ProgramSwitcher(state: ProgramsUiState, onSelect: (Long) -> Unit, on
                     },
                 )
             }
-            if (state.newPresets.isNotEmpty()) HorizontalDivider()
+            HorizontalDivider()
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.program_new)) },
+                leadingIcon = { Icon(Icons.Default.Add, contentDescription = null) },
+                onClick = {
+                    open = false
+                    onNewProgram()
+                },
+            )
             state.newPresets.forEach { preset ->
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.program_start_preset, preset.template.name)) },
@@ -296,6 +312,7 @@ private fun ProgramSwitcher(state: ProgramsUiState, onSelect: (Long) -> Unit, on
 @Composable
 private fun ProgramMenu(
     program: Program,
+    onEdit: () -> Unit,
     onActivate: () -> Unit,
     onPause: () -> Unit,
     onRestart: () -> Unit,
@@ -305,6 +322,7 @@ private fun ProgramMenu(
     Box {
         IconButton(onClick = { open = true }) { Icon(Icons.Default.MoreVert, stringResource(R.string.menu)) }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenuItem(text = { Text(stringResource(R.string.program_edit)) }, onClick = { open = false; onEdit() })
             when (program.status) {
                 ProgramStatus.ACTIVE -> DropdownMenuItem(text = { Text(stringResource(R.string.program_pause)) }, onClick = { open = false; onPause() })
                 ProgramStatus.PAUSED -> DropdownMenuItem(text = { Text(stringResource(R.string.program_make_active)) }, onClick = { open = false; onActivate() })
@@ -319,7 +337,7 @@ private fun ProgramMenu(
 // ---- Content -----------------------------------------------------------------------------------------------------
 
 @Composable
-private fun EmptyPrograms(state: ProgramsUiState, modifier: Modifier, onStart: (String) -> Unit) {
+private fun EmptyPrograms(state: ProgramsUiState, modifier: Modifier, onStart: (String) -> Unit, onBuild: () -> Unit) {
     Column(
         modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.Center,
@@ -337,8 +355,16 @@ private fun EmptyPrograms(state: ProgramsUiState, modifier: Modifier, onStart: (
                 Text(stringResource(R.string.program_start_preset, preset.template.name), style = MaterialTheme.typography.titleMedium)
             }
             preset.template.goal?.let {
-                Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
+                Text(
+                    it,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 8.dp, bottom = 16.dp),
+                )
             }
+        }
+        OutlinedButton(onClick = onBuild, shape = PrimaryButtonShape, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+            Text(stringResource(R.string.program_build_own), style = MaterialTheme.typography.titleMedium)
         }
     }
 }
@@ -515,6 +541,7 @@ private fun RunSheet(
     today: LocalDate,
     onDismiss: () -> Unit,
     onStart: () -> Unit,
+    onEdit: () -> Unit,
     onMove: (LocalDate) -> Unit,
     onSetDone: (Boolean) -> Unit,
     onRepeatWeek: () -> Unit,
@@ -557,7 +584,7 @@ private fun RunSheet(
                 }
             }
 
-            Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            FlowRow(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 TextButton(onClick = { onSetDone(!item.done) }) {
                     Text(stringResource(if (item.done) R.string.program_mark_not_done else R.string.program_mark_done))
                 }
@@ -565,6 +592,7 @@ private fun RunSheet(
                     Icon(Icons.Outlined.Repeat, contentDescription = null, modifier = Modifier.size(18.dp))
                     Text(stringResource(R.string.program_repeat_week, weekLabel(item).lowercase(Locale.getDefault())), modifier = Modifier.padding(start = 6.dp))
                 }
+                TextButton(onClick = onEdit) { Text(stringResource(R.string.program_edit_run)) }
             }
             Text(stringResource(R.string.program_run_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -576,13 +604,11 @@ private fun RunSheet(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ScheduleSheet(program: Program, today: LocalDate, onDismiss: () -> Unit, onSave: (RunDays, Int?) -> Unit) {
-    val initialDays = if (program.isScheduled) program.runDays else RunDays.of(java.time.DayOfWeek.MONDAY, java.time.DayOfWeek.WEDNESDAY, java.time.DayOfWeek.FRIDAY)
+    val initialDays = if (program.isScheduled) program.runDays else DEFAULT_RUN_DAYS
     var mask by rememberSaveable { mutableIntStateOf(initialDays.mask) }
     var remind by rememberSaveable { mutableStateOf(program.reminderMinute != null || !program.isScheduled) }
     var minute by rememberSaveable { mutableIntStateOf(program.reminderMinute ?: DEFAULT_REMINDER) }
     val days = RunDays(mask)
-    val locale = Locale.getDefault()
-    val first = WeekFields.of(locale).firstDayOfWeek
 
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 24.dp, end = 24.dp, bottom = 24.dp)) {
@@ -592,46 +618,14 @@ private fun ScheduleSheet(program: Program, today: LocalDate, onDismiss: () -> U
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                (0L until 7L).map { first.plus(it) }.forEach { day ->
-                    val on = day in days
-                    FilterChip(
-                        selected = on,
-                        onClick = { mask = days.toggle(day).mask },
-                        label = { Text(day.getDisplayName(TextStyle.NARROW, locale), modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center) },
-                        modifier = Modifier.weight(1f).semantics { stateDescription = day.getDisplayName(TextStyle.FULL, locale) },
-                    )
-                }
-            }
-            if (days.hasBackToBack) {
-                Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainerHighest, modifier = Modifier.padding(top = 12.dp)) {
-                    Row(Modifier.padding(12.dp)) {
-                        Icon(Icons.Outlined.WarningAmber, contentDescription = null, tint = Ftms.colors.incline)
-                        Text(stringResource(R.string.program_back_to_back), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(start = 10.dp))
-                    }
-                }
-            }
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(top = 16.dp)
-                    .clickable(role = Role.Switch) { remind = !remind },
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text(stringResource(R.string.program_remind_me), style = MaterialTheme.typography.titleSmall)
-                    Text(stringResource(R.string.program_remind_me_sub), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Switch(checked = remind, onCheckedChange = null)
-            }
-            if (remind) {
-                Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(R.string.program_time), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                    IconButton(onClick = { minute = (minute - 15).coerceAtLeast(EARLIEST) }) { Icon(Icons.Default.Remove, stringResource(R.string.program_earlier)) }
-                    Text(formatMinuteOfDay(minute), style = Numerals.title, modifier = Modifier.padding(horizontal = 8.dp))
-                    IconButton(onClick = { minute = (minute + 15).coerceAtMost(LATEST) }) { Icon(Icons.Default.Add, stringResource(R.string.program_later)) }
-                }
-            }
+            ScheduleFields(
+                days = days,
+                onDays = { mask = it.mask },
+                remind = remind,
+                onRemind = { remind = it },
+                minute = minute,
+                onMinute = { minute = it },
+            )
             if (!days.isEmpty) {
                 val preview = remember(mask, program.items) {
                     ProgramScheduler.reflow(program.items, days, today).filter { !it.done }.take(4)
@@ -654,6 +648,3 @@ private fun ScheduleSheet(program: Program, today: LocalDate, onDismiss: () -> U
     }
 }
 
-private const val DEFAULT_REMINDER = 18 * 60
-private const val EARLIEST = 5 * 60
-private const val LATEST = 22 * 60

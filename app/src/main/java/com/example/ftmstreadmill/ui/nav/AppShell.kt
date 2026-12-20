@@ -60,6 +60,7 @@ import com.example.ftmstreadmill.ui.control.ControlScreen
 import com.example.ftmstreadmill.ui.editor.WorkoutEditorScreen
 import com.example.ftmstreadmill.ui.history.HistoryScreen
 import com.example.ftmstreadmill.ui.history.SessionDetailScreen
+import com.example.ftmstreadmill.ui.programs.ProgramBuilderScreen
 import com.example.ftmstreadmill.ui.programs.ProgramsScreen
 import com.example.ftmstreadmill.ui.run.ActiveWorkoutScreen
 import com.example.ftmstreadmill.ui.settings.SettingsScreen
@@ -153,6 +154,7 @@ fun AppShell(appViewModel: AppViewModel) {
                                     onNewWorkout = { navigator.push(Route.Editor()) },
                                     onEdit = { navigator.push(Route.Editor(workoutId = it)) },
                                     onOpenSettings = { navigator.push(Route.Settings) },
+                                    onNewProgram = { workoutId, presetId -> navigator.push(Route.ProgramBuilder(workoutId = workoutId, presetId = presetId)) },
                                 )
                             }
                             entry<Route.WorkoutDetail>(metadata = ListDetailSceneStrategy.detailPane()) { key ->
@@ -163,6 +165,7 @@ fun AppShell(appViewModel: AppViewModel) {
                                     onCustomize = { navigator.push(Route.Editor(presetId = it)) },
                                     onStarted = navigator::openRun,
                                     onConnect = { navigator.selectTab(Route.Control) },
+                                    onNewProgram = { workoutId, presetId -> navigator.push(Route.ProgramBuilder(workoutId = workoutId, presetId = presetId)) },
                                 )
                             }
                             entry<Route.Programs> {
@@ -170,6 +173,16 @@ fun AppShell(appViewModel: AppViewModel) {
                                     onOpenSettings = { navigator.push(Route.Settings) },
                                     onStarted = navigator::openRun,
                                     onConnect = { navigator.selectTab(Route.Control) },
+                                    onNewProgram = { navigator.push(Route.ProgramBuilder()) },
+                                    onEditProgram = { navigator.push(Route.ProgramBuilder(programId = it)) },
+                                    onEditRun = { navigator.push(Route.Editor(programItemId = it)) },
+                                )
+                            }
+                            entry<Route.ProgramBuilder> { key ->
+                                ProgramBuilderScreen(
+                                    route = key,
+                                    onClose = navigator::back,
+                                    onSaved = { navigator.selectTab(Route.Programs) },
                                 )
                             }
                             entry<Route.Editor> { key ->
@@ -177,7 +190,7 @@ fun AppShell(appViewModel: AppViewModel) {
                                     route = key,
                                     onClose = navigator::back,
                                     onSaved = { id ->
-                                        if (key.workoutId == null) navigator.replace(Route.WorkoutDetail(savedId = id)) else navigator.back()
+                                        if (key.workoutId == null && key.programItemId == null) navigator.replace(Route.WorkoutDetail(savedId = id)) else navigator.back()
                                     },
                                 )
                             }

@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
@@ -92,6 +93,16 @@ class ProgramsViewModel @Inject constructor(
             running = run is WorkoutRunState.Active,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ProgramsUiState())
+
+    init {
+        // A program just built elsewhere opens here.
+        viewModelScope.launch {
+            repository.focus.filterNotNull().collect {
+                selectedId.value = it
+                repository.focus.value = null
+            }
+        }
+    }
 
     fun select(id: Long) {
         selectedId.value = id

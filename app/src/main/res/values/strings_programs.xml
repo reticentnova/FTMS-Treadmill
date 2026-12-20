@@ -98,4 +98,56 @@
     <string name="program_next_runs">Your next runs</string>
     <string name="program_save_schedule">Save schedule</string>
     <string name="program_schedule_saved">Schedule saved</string>
+
+    <!-- Builder -->
+    <string name="program_new">New program</string>
+    <string name="program_build_own">Build your own</string>
+    <string name="program_edit">Edit program</string>
+    <string name="program_edit_run">Edit this run</string>
+    <string name="program_name">Name</string>
+    <string name="program_name_hint">For example, Spring 10k</string>
+    <string name="program_name_missing">Give the program a name</string>
+    <string name="program_goal">Goal (optional)</string>
+    <string name="program_goal_hint">For example, Run 10k without stopping</string>
+    <string name="program_no_runs">Add at least one workout</string>
+    <string name="program_weeks_title">Weeks</string>
+    <string name="program_weeks_hint">Drag a run by its handle to reorder it or move it to another week.</string>
+    <string name="program_add_workouts">Add workouts</string>
+    <string name="program_add_week">Add a week</string>
+    <string name="program_remove_week">Remove week</string>
+    <string name="program_week_empty">No runs yet</string>
+    <string name="program_move_earlier_week">Move to the week before</string>
+    <string name="program_move_later_week">Move to the week after</string>
+    <string name="program_remove_run">Remove run</string>
+    <string name="program_drag_run">Drag %1$s</string>
+    <string name="program_run_options">Options for %1$s</string>
+    <string name="program_remove_done_title">Remove a done run?</string>
+    <string name="program_remove_done_body">It also comes off your progress. The workout stays in History.</string>
+    <string name="program_remove_week_done_body">This week has runs you\'ve done. They also come off your progress. The workouts stay in History.</string>
+    <string name="program_remove">Remove</string>
+    <string name="program_schedule_title">Schedule</string>
+    <string name="program_schedule_hint">The first run goes on the first run day from today.</string>
+    <string name="program_discard_body">Your changes to this program haven\'t been saved.</string>
+    <string name="program_not_found">This program no longer exists.</string>
+
+    <!-- Picker -->
+    <string name="program_pick_title">Add workouts</string>
+    <string name="program_pick_my_workouts">My workouts</string>
+    <string name="program_pick_presets">Presets</string>
+    <string name="program_pick_none">No workouts match.</string>
+    <plurals name="program_pick_add">
+        <item quantity="one">Add %d workout</item>
+        <item quantity="other">Add %d workouts</item>
+    </plurals>
+    <string name="program_pick_order">Picked %1$d</string>
+
+    <!-- Add to program -->
+    <string name="program_add_to">Add to program</string>
+    <string name="program_add_to_title">Add %1$s to a program</string>
+    <string name="program_add_to_week">Week</string>
+    <string name="program_add_to_new_week">New week</string>
+    <string name="program_add_to_last_week">Week %1$d (last)</string>
+    <string name="program_add">Add</string>
+    <string name="program_added">Added to %1$s</string>
+    <string name="program_add_to_empty">You don\'t have a program yet. Start one with this workout.</string>
 </resources>

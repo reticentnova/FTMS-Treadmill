@@ -210,6 +210,16 @@ The wall uses `BeltProfile` with a new `tint` parameter (gray for runs not reach
 - Editing a program that has done runs keeps them. Removing a done run asks for confirmation, because it also
   removes it from progress. Its session stays in History.
 
+**As built.** `Route.ProgramBuilder(programId, workoutId, presetId)` opens the builder to edit a program or to
+build a new one, optionally starting with a workout in week 1. Week headers are drop targets, so a run can be
+dragged into another week; each run's menu also has Move to the week before / after and Remove. Add workouts sits
+in each week's header. Run days and Remind me share `ScheduleFields.kt` with the schedule sheet. A new program
+becomes active only when no other program is; otherwise it is saved paused and the Programs tab opens on it.
+Repeat weeks keep their "again" label in the builder, but the builder cannot create them. The draft lives in the
+ViewModel and is lost if Android ends the process. Edit this run opens the workout editor on that run's copy
+(`Route.Editor(programItemId)`). The repository gained `update`, `updateRunWorkout`, `addRuns` and `getItem`, with
+the renumbering in the pure `workout/ProgramEdit.kt` (tested in `ProgramEditTest`).
+
 ## Phase 4: Running a program workout, Today card and celebration
 
 - **Start path** (built in phase 2, see above): `WorkoutEngine.start` and `Msg.Start` gain `programItemId: Long?`. `WorkoutRunState.Active` and

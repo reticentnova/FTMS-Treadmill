@@ -9,6 +9,8 @@ import com.example.ftmstreadmill.data.db.ProgramEntity
 import com.example.ftmstreadmill.data.db.ProgramItemEntity
 import com.example.ftmstreadmill.data.db.ProgramWithItems
 import com.example.ftmstreadmill.workout.Clock
+import com.example.ftmstreadmill.workout.EditWeek
+import com.example.ftmstreadmill.workout.ProgramEdit
 import com.example.ftmstreadmill.workout.ProgramScheduler
 import com.example.ftmstreadmill.workout.io.ProgramJson
 import com.example.ftmstreadmill.workout.io.ProgramTemplate
@@ -22,6 +24,7 @@ import com.example.ftmstreadmill.workout.model.Workout
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import java.time.Instant
@@ -219,6 +222,78 @@ class ProgramRepository @Inject constructor(
         // Run it today even when today isn't a run day: the user is catching up.
         writeItems(program, ProgramScheduler.reflow(items, runDays, today, startWith = today.takeIf { next != null }))
         touch(program.program)
+    }
+
+    /**
+     * A program the Programs tab should show next, e.g. one just built. The tab takes it and clears it.
+     */
+    val focus = MutableStateFlow<Long?>(null)
+
+    suspend fun getItem(itemId: Long): ProgramItem? = dao.getItem(itemId)?.toItem()
+
+    /**
+     * Saves the builder's version of a program. Runs keep their progress by id; new runs have id 0. Done runs keep
+     * their dates and the rest are planned again, keeping the next run's date when it still fits.
+     */
+    suspend fun update(
+        programId: Long,
+        name: String,
+        goal: String?,
+        weeks: List<EditWeek>,
+        runDays: RunDays,
+        reminderMinute: Int?,
+    ) = db.withTransaction {
+        val program = dao.get(programId) ?: return@withTransaction
+        val existing = program.items.mapNotNull { it.toItem() }.associateBy { it.id }
+        val merged = weeks.map { week ->
+            week.copy(
+                runs = week.runs.map { run ->
+                    existing[run.id]?.let { run.copy(doneAt = it.doneAt, sessionId = it.sessionId, plannedDate = it.plannedDate) }
+                        ?: run.copy(id = 0, doneAt = null, sessionId = null, plannedDate = null)
+                },
+            )
+        }
+        val updated = ProgramScheduler.reflowKeepingAhead(ProgramEdit.layout(programId, merged), runDays, today())
+        writeItems(program, updated)
+        dao.updateProgram(
+            program.program.copy(
+                name = name, goal = goal, runDays = runDays.mask, reminderMinute = reminderMinute,
+                status = statusAfterEdit(program.program.status, updated), updatedAt = clock.wallMs(),
+            ),
+        )
+    }
+
+    /** Replaces one run's copy of its workout, from Edit this run. Progress and dates stay. */
+    suspend fun updateRunWorkout(itemId: Long, workout: Workout) = db.withTransaction {
+        val item = dao.getItem(itemId) ?: return@withTransaction
+        dao.updateItems(listOf(item.copy(workoutJson = WorkoutJson.encode(workout))))
+        dao.get(item.programId)?.let { touch(it.program) }
+    }
+
+    /** Adds workouts to the end of [week], or as a new last week when [week] is null. */
+    suspend fun addRuns(programId: Long, runs: List<DraftRun>, week: Int?) = db.withTransaction {
+        val program = dao.get(programId) ?: return@withTransaction
+        val items = program.items.mapNotNull { it.toItem() }
+        val fresh = runs.map { run ->
+            ProgramItem(
+                id = 0, programId = programId, week = 0, position = 0, displayWeek = 1, isRepeat = false,
+                workout = run.workout, sourceWorkoutId = run.sourceWorkoutId, plannedDate = null, doneAt = null,
+                sessionId = null, milestone = run.milestone,
+            )
+        }
+        val runDays = RunDays(program.program.runDays)
+        val updated = ProgramScheduler.reflowKeepingAhead(ProgramEdit.append(programId, items, fresh, week), runDays, today())
+        writeItems(program, updated)
+        dao.updateProgram(
+            program.program.copy(status = statusAfterEdit(program.program.status, updated), updatedAt = clock.wallMs()),
+        )
+    }
+
+    /** Finished when every run is done; a finished program that gains a run is paused until made active. */
+    private fun statusAfterEdit(status: String, items: List<ProgramItem>): String = when {
+        items.isNotEmpty() && items.all { it.done } -> ProgramStatus.FINISHED.name
+        status == ProgramStatus.FINISHED.name -> ProgramStatus.PAUSED.name
+        else -> status
     }
 
     /** Clears all progress and plans every run again from today. Sessions stay in History. */
