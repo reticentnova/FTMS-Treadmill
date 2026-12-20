@@ -36,6 +36,9 @@ import javax.inject.Singleton
 /** A program bundled in `assets/programs`. [id] is the file name without `.json`. */
 data class PresetProgram(val id: String, val template: ProgramTemplate)
 
+/** Names a program run, e.g. "Couch to 5k: Week 5, run 3". [position] is 0-based. */
+data class ProgramRunLabel(val programName: String, val displayWeek: Int, val position: Int, val isRepeat: Boolean)
+
 /** One run for a new program: a workout and the library workout it was copied from, if any. */
 data class DraftRun(val workout: Workout, val sourceWorkoutId: Long? = null, val milestone: String? = null)
 
@@ -287,6 +290,19 @@ class ProgramRepository @Inject constructor(
         dao.updateProgram(
             program.program.copy(status = statusAfterEdit(program.program.status, updated), updatedAt = clock.wallMs()),
         )
+    }
+
+    /** Adds a graduation run as one more week and makes the program active again. */
+    suspend fun addGraduationRun(programId: Long, workout: Workout) = db.withTransaction {
+        addRuns(programId, listOf(DraftRun(workout)), week = null)
+        activate(programId)
+    }
+
+    /** Every program run by id, for labeling sessions in History. */
+    val runLabels: Flow<Map<Long, ProgramRunLabel>> = programs.map { list ->
+        list.flatMap { program ->
+            program.items.map { it.id to ProgramRunLabel(program.name, it.displayWeek, it.position, it.isRepeat) }
+        }.toMap()
     }
 
     /** Finished when every run is done; a finished program that gains a run is paused until made active. */

@@ -7,6 +7,8 @@ import com.example.ftmstreadmill.data.export.CsvWriter
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.ftmstreadmill.data.HistoryRepository
+import com.example.ftmstreadmill.data.ProgramRepository
+import com.example.ftmstreadmill.data.ProgramRunLabel
 import com.example.ftmstreadmill.data.Records
 import com.example.ftmstreadmill.data.PeriodTotal
 import com.example.ftmstreadmill.data.Period
@@ -48,6 +50,8 @@ data class HistoryUiState(
     val weeks: List<PeriodTotal> = emptyList(),
     val monthTotals: List<PeriodTotal> = emptyList(),
     val records: Records = Records(null, null, emptyMap()),
+    /** Program runs by item id, for "Couch to 5k: Week 5, run 3" under a session's name. */
+    val programRuns: Map<Long, ProgramRunLabel> = emptyMap(),
 ) {
     val isEmpty: Boolean get() = !loading && months.isEmpty()
 }
@@ -56,8 +60,9 @@ data class HistoryUiState(
 class HistoryViewModel @Inject constructor(
     history: HistoryRepository,
     settings: SettingsRepository,
+    programs: ProgramRepository,
 ) : ViewModel() {
-    val uiState: StateFlow<HistoryUiState> = combine(history.sessions, settings.settings) { sessions, settings ->
+    val uiState: StateFlow<HistoryUiState> = combine(history.sessions, settings.settings, programs.runLabels) { sessions, settings, runs ->
         val zone = ZoneId.systemDefault()
         val weekStart = LocalDate.now(zone).with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
             .atStartOfDay(zone).toInstant().toEpochMilli()
@@ -72,6 +77,7 @@ class HistoryViewModel @Inject constructor(
             weeks = HistoryStats.totals(sessions, Period.WEEK, LocalDate.now(zone), zone, count = 8),
             monthTotals = HistoryStats.totals(sessions, Period.MONTH, LocalDate.now(zone), zone, count = 6),
             records = HistoryStats.records(sessions, settings.useImperialUnits),
+            programRuns = runs,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HistoryUiState())
 }
@@ -81,6 +87,7 @@ data class SessionDetailUiState(
     val session: Session? = null,
     val imperial: Boolean = false,
     val canRunAgain: Boolean = false,
+    val programRun: ProgramRunLabel? = null,
 )
 
 @HiltViewModel(assistedFactory = SessionDetailViewModel.Factory::class)
@@ -92,6 +99,7 @@ class SessionDetailViewModel @AssistedInject constructor(
     private val exporter: HealthConnectExporter,
     settings: SettingsRepository,
     private val undo: com.example.ftmstreadmill.ui.common.UndoMessages,
+    programs: ProgramRepository,
 ) : ViewModel() {
 
     @AssistedFactory
@@ -99,8 +107,11 @@ class SessionDetailViewModel @AssistedInject constructor(
         fun create(sessionId: Long): SessionDetailViewModel
     }
 
-    val uiState: StateFlow<SessionDetailUiState> = combine(history.observe(sessionId), settings.settings, engine.state) { session, settings, run ->
+    val uiState: StateFlow<SessionDetailUiState> = combine(
+        history.observe(sessionId), settings.settings, engine.state, programs.runLabels,
+    ) { session, settings, run, runs ->
         SessionDetailUiState(
+            programRun = session?.programItemId?.let(runs::get),
             loading = false,
             session = session,
             imperial = settings.useImperialUnits,

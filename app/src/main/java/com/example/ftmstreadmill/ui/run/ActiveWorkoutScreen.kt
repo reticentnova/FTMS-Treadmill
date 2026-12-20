@@ -169,7 +169,19 @@ fun ActiveWorkoutScreen(
     when (val run = state.run) {
         is WorkoutRunState.Finished -> {
             locked = false
-            WorkoutSummary(
+            var showSummary by rememberSaveable(run.session.startedAt) { mutableStateOf(false) }
+            val programItemId = run.session.programItemId
+            if (programItemId != null && !showSummary) {
+                ProgramMoment(
+                    session = run.session,
+                    itemId = programItemId,
+                    onSummary = { showSummary = true },
+                    onDone = {
+                        viewModel.done()
+                        onDone()
+                    },
+                )
+            } else WorkoutSummary(
                 session = run.session,
                 imperial = state.imperial,
                 healthConnect = viewModel.healthConnectAvailability,

@@ -34,6 +34,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
@@ -147,7 +149,15 @@ fun ProgramRuler(program: Program, progress: ProgramProgress, modifier: Modifier
  * speed-colored outline; runs not reached yet are gray, so the plan visibly fills in as it goes.
  */
 @Composable
-fun ProgramWall(program: Program, progress: ProgramProgress, onOpen: (ProgramItem) -> Unit, modifier: Modifier = Modifier) {
+fun ProgramWall(
+    program: Program,
+    progress: ProgramProgress,
+    onOpen: ((ProgramItem) -> Unit)?,
+    modifier: Modifier = Modifier,
+    /** A run just done: its color fills in left to right as [freshFill] goes from 0 to 1, then it gets its check. */
+    fresh: Long? = null,
+    freshFill: Float = 1f,
+) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         program.weeks.forEach { week ->
             val current = week.any { it.id == progress.next?.id }
@@ -163,7 +173,13 @@ fun ProgramWall(program: Program, progress: ProgramProgress, onOpen: (ProgramIte
                     week.chunked(3).forEach { row ->
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             row.forEach { item ->
-                                WallCell(item, isNext = item.id == progress.next?.id, onClick = { onOpen(item) }, modifier = Modifier.weight(1f))
+                                WallCell(
+                                    item,
+                                    isNext = item.id == progress.next?.id,
+                                    onClick = onOpen?.let { open -> { open(item) } },
+                                    modifier = Modifier.weight(1f),
+                                    fill = if (item.id == fresh) freshFill else null,
+                                )
                             }
                             repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
                         }
@@ -175,7 +191,7 @@ fun ProgramWall(program: Program, progress: ProgramProgress, onOpen: (ProgramIte
 }
 
 @Composable
-private fun WallCell(item: ProgramItem, isNext: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun WallCell(item: ProgramItem, isNext: Boolean, onClick: (() -> Unit)?, modifier: Modifier = Modifier, fill: Float? = null) {
     val plan = rememberPlan(item)
     val shape = RoundedCornerShape(9.dp)
     val state = stringResource(
@@ -193,17 +209,22 @@ private fun WallCell(item: ProgramItem, isNext: Boolean, onClick: () -> Unit, mo
             .clip(shape)
             .background(if (item.done || isNext) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainerLow)
             .then(if (isNext) Modifier.border(2.dp, Ftms.colors.speed, shape) else Modifier)
-            .clickable(onClick = onClick)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .semantics { contentDescription = description },
     ) {
         if (plan != null) {
-            BeltProfile(
-                plan,
-                Modifier.fillMaxSize().padding(horizontal = 6.dp, vertical = 7.dp),
-                tint = if (!item.done && !isNext) MaterialTheme.colorScheme.outlineVariant else null,
-            )
+            val inset = Modifier.fillMaxSize().padding(horizontal = 6.dp, vertical = 7.dp)
+            if (fill != null) {
+                BeltProfile(plan, inset, tint = MaterialTheme.colorScheme.outlineVariant)
+                BeltProfile(
+                    plan,
+                    inset.drawWithContent { clipRect(right = size.width * fill) { this@drawWithContent.drawContent() } },
+                )
+            } else {
+                BeltProfile(plan, inset, tint = if (!item.done && !isNext) MaterialTheme.colorScheme.outlineVariant else null)
+            }
         }
-        if (item.done) DoneBadge(Modifier.align(Alignment.TopEnd).padding(3.dp))
+        if (item.done && (fill == null || fill >= 1f)) DoneBadge(Modifier.align(Alignment.TopEnd).padding(3.dp))
     }
 }
 

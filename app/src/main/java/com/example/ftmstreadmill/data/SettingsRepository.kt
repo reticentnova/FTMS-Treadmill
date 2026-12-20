@@ -30,6 +30,8 @@ data class Settings(
     val runGlanceable: Boolean = false,
     /** Workouts per week the History tab's ring counts toward. */
     val weeklyGoal: Int = DEFAULT_WEEKLY_GOAL,
+    /** The finished program whose finish the Today card has already shown. */
+    val programFinishSeen: Long? = null,
 )
 
 const val DEFAULT_WEEKLY_GOAL = 3
@@ -117,6 +119,7 @@ class SettingsRepository @Inject constructor(
                 notificationPromptDismissed = prefs[NOTIFICATION_PROMPT_DISMISSED] ?: false,
                 runGlanceable = prefs[RUN_GLANCEABLE] ?: false,
                 weeklyGoal = prefs[WEEKLY_GOAL] ?: DEFAULT_WEEKLY_GOAL,
+                programFinishSeen = prefs[PROGRAM_FINISH_SEEN],
             )
         }
 
@@ -195,6 +198,10 @@ class SettingsRepository @Inject constructor(
         dataStore.edit { it[RUN_GLANCEABLE] = value }
     }
 
+    suspend fun setProgramFinishSeen(programId: Long) {
+        dataStore.edit { it[PROGRAM_FINISH_SEEN] = programId }
+    }
+
     suspend fun setNotificationPromptDismissed(value: Boolean) {
         dataStore.edit { it[NOTIFICATION_PROMPT_DISMISSED] = value }
     }
@@ -254,5 +261,6 @@ class SettingsRepository @Inject constructor(
         val NOTIFICATION_PROMPT_DISMISSED = booleanPreferencesKey("notification_prompt_dismissed")
         val RUN_GLANCEABLE = booleanPreferencesKey("run_glanceable")
         val WEEKLY_GOAL = intPreferencesKey("weekly_goal")
+        val PROGRAM_FINISH_SEEN = longPreferencesKey("program_finish_seen")
     }
 }

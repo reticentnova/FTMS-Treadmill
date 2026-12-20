@@ -150,4 +150,70 @@
     <string name="program_add">Add</string>
     <string name="program_added">Added to %1$s</string>
     <string name="program_add_to_empty">You don\'t have a program yet. Start one with this workout.</string>
+    <!-- Today card -->
+    <string name="today_week_of">%1$s of %2$d</string>
+    <string name="today_today">Today</string>
+    <string name="today_tomorrow">Next run tomorrow</string>
+    <string name="today_later">Next run on %1$s</string>
+    <string name="today_waiting">%1$s\'s run is waiting</string>
+    <string name="today_unscheduled">Up next</string>
+    <string name="today_run_line">%1$s, %2$s</string>
+    <string name="today_start">Start</string>
+    <string name="today_not_today">Not today</string>
+    <string name="today_run_early">Run it today</string>
+    <string name="today_move_title">Move %1$s</string>
+    <string name="today_move_body">The runs after it move too, keeping a rest day between each.</string>
+    <string name="today_strip">This week</string>
+    <string name="today_strip_rest">rest day</string>
+    <string name="today_finished_title">%1$s complete</string>
+    <string name="today_finished_body">%1$s over %2$s.</string>
+    <string name="today_finished_dismiss">Done</string>
+    <plurals name="today_runs">
+        <item quantity="one">%d run</item>
+        <item quantity="other">%d runs</item>
+    </plurals>
+    <plurals name="today_weeks">
+        <item quantity="one">%d week</item>
+        <item quantity="other">%d weeks</item>
+    </plurals>
+
+    <!-- After a program run -->
+    <string name="moment_close">Close</string>
+    <string name="moment_summary">Summary</string>
+    <string name="moment_done">Done</string>
+    <string name="moment_finished">%1$s complete</string>
+    <string name="moment_finished_lead">%1$s over %2$s.</string>
+    <string name="moment_finished_lead_goal">%1$s over %2$s. %3$s: done.</string>
+    <string name="moment_week_done">%1$s complete</string>
+    <plurals name="moment_week_done_lead">
+        <item quantity="one">All %1$d runs this week. %2$d week to go.</item>
+        <item quantity="other">All %1$d runs this week. %2$d weeks to go.</item>
+    </plurals>
+    <string name="moment_week_done_last">All %1$d runs this week. The last week is next.</string>
+    <string name="moment_run_done">%1$s done</string>
+    <plurals name="moment_runs_left">
+        <item quantity="one">%d run left this week.</item>
+        <item quantity="other">%d runs left this week.</item>
+    </plurals>
+    <string name="moment_ended_early">%1$s ended early</string>
+    <string name="moment_ended_early_lead">It isn\'t counted yet. If you did most of it, count it anyway.</string>
+    <string name="moment_count_it">Count it as done</string>
+    <string name="moment_stat_time">time</string>
+    <string name="moment_stat_week">this week</string>
+    <string name="moment_week_count">%1$d / %2$d</string>
+    <string name="moment_next">Next: %1$s</string>
+    <string name="moment_next_at">%1$s at %2$s</string>
+    <string name="moment_next_unscheduled">No run days set</string>
+    <string name="moment_grad_title">Want to run a full 5k?</string>
+    <string name="moment_grad_body">Add a graduation run: a 5-minute warm-up, then a run that ends at %1$s, at any pace.</string>
+    <string name="moment_grad_add">Add a graduation run</string>
+    <string name="moment_grad_added">Added as %1$s. It\'s your next run.</string>
+    <string name="moment_grad_name">Graduation run</string>
+    <string name="moment_grad_description">Warm up for 5 minutes, then run %1$s at any pace.</string>
+    <string name="moment_grad_mi">3.1 mi</string>
+    <string name="moment_grad_km">5 km</string>
+    <string name="moment_loading">Saving your run</string>
+
+    <!-- History -->
+    <string name="history_program_run">%1$s: %2$s</string>
 </resources>
