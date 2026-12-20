@@ -1,6 +1,5 @@
 package com.example.ftmstreadmill.ui.control
 
-import android.Manifest
 import android.bluetooth.BluetoothAdapter
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -88,6 +87,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
 import com.example.ftmstreadmill.ui.programs.StartOutcome
+import com.example.ftmstreadmill.ui.common.rememberNotificationPermission
 
 /**
  * The Treadmill tab. Connected: speed and incline readouts, the metrics the treadmill reports, steppers with
@@ -122,23 +122,16 @@ fun ControlScreen(
             ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED
         }
     }
-    val checkNotifications = {
-        Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-    }
     var hasPermissions by remember { mutableStateOf(checkPermissions()) }
-    var hasNotifications by remember { mutableStateOf(checkNotifications()) }
+    val notifications = rememberNotificationPermission()
+    val hasNotifications = notifications.granted
     var askedNotifications by rememberSaveable { mutableStateOf(false) }
     LifecycleResumeEffect(Unit) {
         hasPermissions = checkPermissions()
-        hasNotifications = checkNotifications()
         onPauseOrDispose { }
     }
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
         hasPermissions = AndroidBleClient.REQUIRED_PERMISSIONS.all { result[it] == true }
-    }
-    val notificationLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        hasNotifications = granted
     }
     val enableBluetoothLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { }
 
@@ -148,7 +141,7 @@ fun ControlScreen(
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
         ) {
             askedNotifications = true
-            notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            notifications.request()
         }
     }
 
@@ -245,7 +238,7 @@ fun ControlScreen(
                     NotificationCard(
                         onAllow = {
                             askedNotifications = true
-                            notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            notifications.request()
                         },
                         onNotNow = viewModel::dismissNotificationPrompt,
                     )

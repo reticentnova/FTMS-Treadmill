@@ -250,7 +250,7 @@ fun ProgramCalendar(
     onOpen: (ProgramItem) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val locale = Locale.getDefault()
+    val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
     val firstDay = WeekFields.of(locale).firstDayOfWeek
     val byDate = remember(program.items) {
         program.items.filter { it.plannedDate != null }.groupBy { it.plannedDate!! }.mapValues { (_, items) -> items.firstOrNull { !it.done } ?: items.first() }

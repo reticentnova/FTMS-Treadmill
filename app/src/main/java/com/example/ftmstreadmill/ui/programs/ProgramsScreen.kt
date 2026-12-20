@@ -449,7 +449,7 @@ private fun BehindBanner(date: LocalDate, onMoveBack: () -> Unit, onRunNow: () -
     Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainerHighest) {
         Column(Modifier.padding(16.dp)) {
             Text(
-                stringResource(R.string.program_behind_title, date.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.getDefault())),
+                stringResource(R.string.program_behind_title, date.dayOfWeek.getDisplayName(TextStyle.FULL, androidx.compose.ui.platform.LocalConfiguration.current.locales[0])),
                 style = MaterialTheme.typography.titleSmall,
             )
             Text(stringResource(R.string.program_behind_body), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
@@ -568,7 +568,7 @@ private fun RunSheet(
                 }
             } else if (!item.done && next != null) {
                 Text(
-                    stringResource(R.string.program_run_locked, runName(next).lowercase(Locale.getDefault())),
+                    stringResource(R.string.program_run_locked, runName(next).lowercase(androidx.compose.ui.platform.LocalConfiguration.current.locales[0])),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 16.dp),
@@ -590,7 +590,7 @@ private fun RunSheet(
                 }
                 TextButton(onClick = onRepeatWeek) {
                     Icon(Icons.Outlined.Repeat, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Text(stringResource(R.string.program_repeat_week, weekLabel(item).lowercase(Locale.getDefault())), modifier = Modifier.padding(start = 6.dp))
+                    Text(stringResource(R.string.program_repeat_week, weekLabel(item).lowercase(androidx.compose.ui.platform.LocalConfiguration.current.locales[0])), modifier = Modifier.padding(start = 6.dp))
                 }
                 TextButton(onClick = onEdit) { Text(stringResource(R.string.program_edit_run)) }
             }

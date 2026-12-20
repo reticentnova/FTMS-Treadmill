@@ -28,6 +28,8 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.ftmstreadmill.R
+import com.example.ftmstreadmill.ui.common.openNotificationSettings
+import com.example.ftmstreadmill.ui.common.rememberNotificationPermission
 import com.example.ftmstreadmill.ui.theme.Ftms
 import com.example.ftmstreadmill.ui.theme.Numerals
 import com.example.ftmstreadmill.workout.model.RunDays
@@ -54,8 +56,18 @@ fun ScheduleFields(
     minute: Int,
     onMinute: (Int) -> Unit,
 ) {
-    val locale = Locale.getDefault()
+    val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
     val first = WeekFields.of(locale).firstDayOfWeek
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val notifications = rememberNotificationPermission { granted -> if (granted) onRemind(true) }
+    val toggleRemind = {
+        when {
+            remind -> onRemind(false)
+            notifications.granted -> onRemind(true)
+            notifications.canAsk -> notifications.request()
+            else -> onRemind(true)
+        }
+    }
     Column {
         Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             (0L until 7L).map { first.plus(it) }.forEach { day ->
@@ -79,7 +91,7 @@ fun ScheduleFields(
             Modifier
                 .fillMaxWidth()
                 .padding(top = 16.dp)
-                .clickable(role = Role.Switch) { onRemind(!remind) },
+                .clickable(role = Role.Switch, onClick = toggleRemind),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {
@@ -87,6 +99,16 @@ fun ScheduleFields(
                 Text(stringResource(R.string.program_remind_me_sub), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Switch(checked = remind, onCheckedChange = null)
+        }
+        if (remind && !notifications.granted) {
+            Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainerHighest, modifier = Modifier.padding(top = 12.dp)) {
+                Column(Modifier.padding(12.dp)) {
+                    Text(stringResource(R.string.reminder_denied), style = MaterialTheme.typography.bodyMedium)
+                    androidx.compose.material3.TextButton(onClick = { openNotificationSettings(context) }) {
+                        Text(stringResource(R.string.reminder_open_settings))
+                    }
+                }
+            }
         }
         if (remind) {
             Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {

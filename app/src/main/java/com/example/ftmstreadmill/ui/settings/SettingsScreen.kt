@@ -116,6 +116,7 @@ class SettingsViewModel @Inject constructor(
     fun setSpeedShortcuts(imperial: Boolean, values: List<Double>) = launch { repository.setSpeedShortcuts(imperial, values) }
     fun setInclineShortcuts(values: List<Double>) = launch { repository.setInclineShortcuts(values) }
     fun setWeeklyGoal(value: Int) = launch { repository.setWeeklyGoal(value) }
+    fun setProgramReminders(value: Boolean) = launch { repository.setProgramReminders(value) }
 
     /** Writes everything to [uri]. */
     suspend fun backUp(uri: android.net.Uri): Boolean = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
@@ -367,6 +368,15 @@ fun SettingsScreen(onBack: () -> Unit, viewModel: SettingsViewModel = hiltViewMo
                             { viewModel.setWeeklyGoal(settings.weeklyGoal + 1) }, size = 44.dp, enabled = settings.weeklyGoal < 14,
                         )
                     }
+                }
+
+                Section(stringResource(R.string.settings_programs)) {
+                    SwitchRow(
+                        stringResource(R.string.settings_program_reminders),
+                        stringResource(R.string.settings_program_reminders_desc),
+                        settings.programReminders,
+                        viewModel::setProgramReminders,
+                    )
                 }
 
                 Section(stringResource(R.string.settings_defaults)) {

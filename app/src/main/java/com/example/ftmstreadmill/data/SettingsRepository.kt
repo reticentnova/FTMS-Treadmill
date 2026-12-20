@@ -32,6 +32,8 @@ data class Settings(
     val weeklyGoal: Int = DEFAULT_WEEKLY_GOAL,
     /** The finished program whose finish the Today card has already shown. */
     val programFinishSeen: Long? = null,
+    /** Run-day reminders for programs; off silences them all without changing each program's time. */
+    val programReminders: Boolean = true,
 )
 
 const val DEFAULT_WEEKLY_GOAL = 3
@@ -120,6 +122,7 @@ class SettingsRepository @Inject constructor(
                 runGlanceable = prefs[RUN_GLANCEABLE] ?: false,
                 weeklyGoal = prefs[WEEKLY_GOAL] ?: DEFAULT_WEEKLY_GOAL,
                 programFinishSeen = prefs[PROGRAM_FINISH_SEEN],
+                programReminders = prefs[PROGRAM_REMINDERS] ?: true,
             )
         }
 
@@ -198,6 +201,10 @@ class SettingsRepository @Inject constructor(
         dataStore.edit { it[RUN_GLANCEABLE] = value }
     }
 
+    suspend fun setProgramReminders(value: Boolean) {
+        dataStore.edit { it[PROGRAM_REMINDERS] = value }
+    }
+
     suspend fun setProgramFinishSeen(programId: Long) {
         dataStore.edit { it[PROGRAM_FINISH_SEEN] = programId }
     }
@@ -262,5 +269,6 @@ class SettingsRepository @Inject constructor(
         val RUN_GLANCEABLE = booleanPreferencesKey("run_glanceable")
         val WEEKLY_GOAL = intPreferencesKey("weekly_goal")
         val PROGRAM_FINISH_SEEN = longPreferencesKey("program_finish_seen")
+        val PROGRAM_REMINDERS = booleanPreferencesKey("program_reminders")
     }
 }
