@@ -54,7 +54,6 @@
     <string name="program_reminder_at">Reminder at %1$s</string>
     <string name="program_no_reminder">No reminder</string>
 
-    <string name="program_calendar">Calendar</string>
     <string name="program_calendar_prev">Previous month</string>
     <string name="program_calendar_next">Next month</string>
     <string name="program_cal_done">Done</string>
@@ -216,4 +215,17 @@
 
     <!-- History -->
     <string name="history_program_run">%1$s: %2$s</string>
+    <!-- Reminders -->
+    <string name="reminder_channel_name">Program reminders</string>
+    <string name="reminder_channel_description">A reminder on run days for your active program</string>
+    <string name="reminder_today_title">%1$s is today</string>
+    <string name="reminder_waiting_title">%1$s\'s run is still waiting</string>
+    <string name="reminder_waiting_body">%1$s. Run it today and the rest of the plan moves back.</string>
+    <string name="reminder_open">Open</string>
+    <string name="reminder_snooze">Remind me in an hour</string>
+    <string name="reminder_denied">Notifications are off for this app, so reminders can\'t show. Turn them on in Settings.</string>
+    <string name="reminder_open_settings">Open Settings</string>
+    <string name="settings_programs">Programs</string>
+    <string name="settings_program_reminders">Program reminders</string>
+    <string name="settings_program_reminders_desc">A notification on run days, at each program\'s reminder time</string>
 </resources>

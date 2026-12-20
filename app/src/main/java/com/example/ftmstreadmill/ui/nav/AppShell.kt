@@ -104,6 +104,10 @@ fun AppShell(appViewModel: AppViewModel) {
         }
     }
 
+    LaunchedEffect(appViewModel) {
+        appViewModel.openTodayEvents.collect { navigator.selectTab(Route.Control) }
+    }
+
     val importedText = importMessages()
     LaunchedEffect(appViewModel) {
         appViewModel.imports.collect { result ->

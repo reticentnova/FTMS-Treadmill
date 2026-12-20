@@ -296,6 +296,16 @@ a session whose program was deleted shows no line.
 - **Tests**: `ProgramRepository.nextReminder` with a fake clock. It finds no reminder for a done run, a paused
   program or a program without a reminder time, and it picks the right run the day after a missed one.
 
+**As built.** The rule that picks the next reminder is the pure `workout/ProgramReminderPlan.kt`, tested in
+`ProgramReminderPlanTest` in place of a `ProgramRepository.nextReminder` test. `ProgramReminders` keeps one alarm in
+step by watching programs and settings for as long as the process lives, so every change, completed run and app
+start reschedules without separate calls. Alarms use a 5-minute window. The receiver handles the alarm, the snooze
+and the snoozed alarm (which reposts without a snooze action), plus boot, clock and time zone changes. A posted
+reminder is cleared as soon as its run is done or stops being next. Open goes to the Treadmill tab. The permission
+request is the shared `ui/common/NotificationPermission.kt`, used by the Treadmill tab and the Remind me switch; a
+refused request leaves the switch off, and if notifications are turned off later, a note under the switch offers
+Open Settings.
+
 ## Not in this plan
 
 - Sharing or importing program files. The `ftms-program` format is ready for it, so it can be a small follow-up.

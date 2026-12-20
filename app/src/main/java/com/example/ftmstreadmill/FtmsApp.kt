@@ -7,6 +7,7 @@ import com.example.ftmstreadmill.data.ProgramRunRecorder
 import com.example.ftmstreadmill.data.TreadmillController
 import com.example.ftmstreadmill.di.ApplicationScope
 import com.example.ftmstreadmill.health.HealthConnectExporter
+import com.example.ftmstreadmill.service.ProgramReminders
 import com.example.ftmstreadmill.service.TreadmillConnectionService
 import com.example.ftmstreadmill.workout.WorkoutCues
 import dagger.hilt.android.HiltAndroidApp
@@ -30,12 +31,15 @@ class FtmsApp : Application() {
 
     @Inject lateinit var programRunRecorder: ProgramRunRecorder
 
+    @Inject lateinit var programReminders: ProgramReminders
+
     override fun onCreate() {
         super.onCreate()
         createNotificationChannel()
         workoutCues.start()
         healthConnectExporter.startAutoExport()
         programRunRecorder.start()
+        programReminders.start()
 
         // Keep the process alive with a foreground service for as long as a connection is wanted.
         // The service stops itself when the session ends.

@@ -57,6 +57,15 @@ class AppViewModel @Inject constructor(
     private val _imports = Channel<ImportResult>(Channel.BUFFERED)
     val imports: Flow<ImportResult> = _imports.receiveAsFlow()
 
+    private val _openToday = Channel<Unit>(Channel.CONFLATED)
+
+    /** A program reminder was tapped; the shell switches to the Treadmill tab. */
+    val openTodayEvents: Flow<Unit> = _openToday.receiveAsFlow()
+
+    fun openToday() {
+        _openToday.trySend(Unit)
+    }
+
     fun import(uri: Uri) {
         viewModelScope.launch { _imports.send(importFrom(context, workouts, uri)) }
     }

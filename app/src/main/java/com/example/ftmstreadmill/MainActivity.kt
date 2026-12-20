@@ -28,7 +28,10 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         // Only on a fresh start: after rotation the file has already been imported.
-        if (savedInstanceState == null) handleImport(intent)
+        if (savedInstanceState == null) {
+            handleImport(intent)
+            handleOpenToday(intent)
+        }
         setContent {
             val theme by appViewModel.theme.collectAsStateWithLifecycle()
             // DataStore loads in a few milliseconds; skip that frame rather than flash the default colors.
@@ -54,6 +57,16 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         handleImport(intent)
+        handleOpenToday(intent)
+    }
+
+    /** A program reminder was tapped: show the Today card on the Treadmill tab. */
+    private fun handleOpenToday(intent: Intent?) {
+        if (intent?.action == ACTION_OPEN_TODAY) appViewModel.openToday()
+    }
+
+    companion object {
+        const val ACTION_OPEN_TODAY = "com.example.ftmstreadmill.OPEN_TODAY"
     }
 
     /** A workout file opened or shared from another app. */
