@@ -55,6 +55,8 @@ sealed interface WorkoutRunState {
         val segmentDistanceMeters: Double = 0.0,
         /** Just run: a one-segment workout built on the Treadmill tab. */
         val freeRun: Boolean = false,
+        /** Set for a program run; the session records it and finishing counts toward the program. */
+        val programItemId: Long? = null,
     ) : WorkoutRunState {
         val current: PlannedSegment get() = plan.segments[index]
         val next: PlannedSegment? get() = plan.segments.getOrNull(index + 1)

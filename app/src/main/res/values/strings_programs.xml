@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tab_programs">Programs</string>
+
+    <string name="programs_empty_title">Run toward a goal</string>
+    <string name="programs_empty_body">A program is a set of workouts, week by week, that builds to a goal. The app keeps track of where you are and what to run next.</string>
+    <string name="program_start_preset">Start %1$s</string>
+    <string name="program_switch">Switch program</string>
+
+    <string name="program_pause">Pause program</string>
+    <string name="program_make_active">Make active</string>
+    <string name="program_restart">Restart from week 1</string>
+    <string name="program_delete">Delete program</string>
+    <string name="program_deleted">Deleted %1$s</string>
+    <string name="program_restart_title">Restart %1$s?</string>
+    <string name="program_restart_body">This clears your progress and plans every run again from today. Your runs stay in History.</string>
+    <string name="program_restart_confirm">Restart</string>
+    <string name="program_paused_note">Paused. Your progress is kept and there are no reminders.</string>
+
+    <string name="program_status_on_track">On track</string>
+    <plurals name="program_status_behind">
+        <item quantity="one">%d run behind</item>
+        <item quantity="other">%d runs behind</item>
+    </plurals>
+    <string name="program_status_paused">Paused</string>
+    <string name="program_status_unscheduled">Not scheduled</string>
+    <string name="program_status_finished">Finished</string>
+
+    <string name="program_runs_done">%1$d of %2$d runs done</string>
+    <string name="program_week_of">Week %1$d of %2$d</string>
+    <string name="program_week">Week %1$d</string>
+    <string name="program_week_again">Week %1$d again</string>
+    <string name="program_run_name">Week %1$d, run %2$d</string>
+    <string name="program_run_name_again">Week %1$d again, run %2$d</string>
+    <string name="program_progress_description">%1$d of %2$d runs done</string>
+
+    <string name="program_behind_title">%1$s\'s run is still waiting.</string>
+    <string name="program_behind_body">Run it today and the rest of the plan moves back, keeping the rest days between runs.</string>
+    <string name="program_move_back">Move the plan back</string>
+    <string name="program_run_now">Run it now</string>
+    <string name="program_moved_back">Plan moved back. The next run is today.</string>
+
+    <string name="program_up_next">Up next</string>
+    <string name="program_today">Today</string>
+    <string name="program_tomorrow">Tomorrow</string>
+    <string name="program_when_reminder">%1$s, reminder at %2$s</string>
+    <string name="program_unscheduled_next">Whenever you\'re ready</string>
+    <string name="program_start_run">Start run</string>
+    <string name="program_connecting">Connecting to your treadmill. Tap Start once it\'s connected.</string>
+    <string name="program_finished_body">Every run is done. Restart the program from its menu to go again.</string>
+
+    <string name="program_schedule_none">Add a schedule</string>
+    <string name="program_schedule_none_sub">Pick run days and get a reminder</string>
+    <string name="program_reminder_at">Reminder at %1$s</string>
+    <string name="program_no_reminder">No reminder</string>
+
+    <string name="program_calendar">Calendar</string>
+    <string name="program_calendar_prev">Previous month</string>
+    <string name="program_calendar_next">Next month</string>
+    <string name="program_cal_done">Done</string>
+    <string name="program_cal_planned">Planned</string>
+    <string name="program_cal_missed">Missed</string>
+    <string name="program_cal_day_run">%1$s: %2$s, %3$s</string>
+
+    <string name="program_all_runs">All runs</string>
+    <string name="program_all_runs_hint">Tap a run to see it, start it, or mark it done.</string>
+    <string name="program_cell_done">done</string>
+    <string name="program_cell_next">up next</string>
+    <string name="program_cell_later">not done</string>
+
+    <string name="program_run_planned">Planned for %1$s</string>
+    <string name="program_run_done">Done</string>
+    <string name="program_run_unscheduled">Not scheduled</string>
+    <string name="program_minutes">%1$d min</string>
+    <string name="program_run_locked">Runs go in order. This one comes after %1$s.</string>
+    <string name="program_move_to">Move to</string>
+    <string name="program_mark_done">Mark as done</string>
+    <string name="program_mark_not_done">Mark as not done</string>
+    <string name="program_repeat_week">Repeat %1$s</string>
+    <string name="program_marked_done">%1$s marked as done</string>
+    <string name="program_marked_not_done">%1$s marked as not done</string>
+    <string name="program_week_repeated">%1$s will repeat before you move on</string>
+    <string name="program_moved">Moved to %1$s</string>
+    <string name="program_run_hint">Mark a run as done if you ran it without the app. Repeat a week when it felt too hard to move on.</string>
+
+    <string name="program_run_days">Run days</string>
+    <plurals name="program_runs_per_week">
+        <item quantity="one">%d run a week</item>
+        <item quantity="other">%d runs a week</item>
+    </plurals>
+    <string name="program_pick_days">Pick the days you plan to run</string>
+    <string name="program_back_to_back">Two run days in a row. A rest day between runs gives your legs time to recover.</string>
+    <string name="program_remind_me">Remind me</string>
+    <string name="program_remind_me_sub">A notification on run days</string>
+    <string name="program_time">Time</string>
+    <string name="program_earlier">Earlier</string>
+    <string name="program_later">Later</string>
+    <string name="program_next_runs">Your next runs</string>
+    <string name="program_save_schedule">Save schedule</string>
+    <string name="program_schedule_saved">Schedule saved</string>
+</resources>

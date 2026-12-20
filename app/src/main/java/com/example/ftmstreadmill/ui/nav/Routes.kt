@@ -7,6 +7,7 @@ import kotlinx.serialization.Serializable
 sealed interface Route : NavKey {
     @Serializable data object Control : Route
     @Serializable data object Workouts : Route
+    @Serializable data object Programs : Route
     @Serializable data object History : Route
 
     @Serializable data class WorkoutDetail(val savedId: Long? = null, val presetId: String? = null) : Route
@@ -19,7 +20,7 @@ sealed interface Route : NavKey {
     @Serializable data object Settings : Route
 }
 
-val Route.isTopLevel: Boolean get() = this == Route.Control || this == Route.Workouts || this == Route.History
+val Route.isTopLevel: Boolean get() = this == Route.Control || this == Route.Workouts || this == Route.Programs || this == Route.History
 
 /**
  * Navigation actions. There is one back stack: the start tab (Control) is always at the bottom, so

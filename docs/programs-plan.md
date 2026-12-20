@@ -184,6 +184,13 @@ class over the bitmask), and `ProgramProgress` (done count, total, next item, cu
 - **Empty state** (no programs): a short explanation, **Start Couch to 5k** and **Build your own**.
 - On wide windows the tab uses list-detail: programs on the left, the selected program on the right.
 
+**As built.** Phase 2 also took the start path from phase 4, so Start on this tab counts: `programItemId` runs
+through `Msg.Start`, `WorkoutRunState.Active` and `Session`, and `data/ProgramRunRecorder.kt` marks the run done
+when a session with it ends `COMPLETED`. `ProgramRepository.restart` was added for Restart from week 1. These moved
+to phase 3, because they need the builder: `Route.ProgramBuilder`, Edit program, Edit this run, New program in the
+dropdown, and Build your own in the empty state. List-detail on wide windows is not built; the tab is one column.
+The wall uses `BeltProfile` with a new `tint` parameter (gray for runs not reached yet) rather than `ProfileChart`.
+
 ## Phase 3: Builder and Add to program
 
 - **`ui/programs/ProgramBuilderScreen.kt`** (new or edit), saved as a draft in its ViewModel:
@@ -193,6 +200,8 @@ class over the bitmask), and `ProgramProgress` (done count, total, next item, cu
     accessibility.
   - **Add workouts** in each week opens the picker. **Add a week** sits below the last week.
   - Run days and Remind me at the bottom. Saving with run days picks the start date: the first run day from today.
+- From phase 2: `Route.ProgramBuilder`, Edit program in the ⋯ menu, Edit this run in the run sheet, New program
+  in the title dropdown, and Build your own in the empty state.
 - **Picker sheet**: search, then My workouts and Presets as sections. Each row has a checkbox, mini profile, name
   and length. Picks are numbered in tap order, and the button reads "Add 3 workouts".
 - **Add to program** in each workout's ⋯ menu (`WorkoutsScreen.kt` and `WorkoutDetailScreen.kt`) opens a small
@@ -203,7 +212,7 @@ class over the bitmask), and `ProgramProgress` (done count, total, next item, cu
 
 ## Phase 4: Running a program workout, Today card and celebration
 
-- **Start path**: `WorkoutEngine.start` and `Msg.Start` gain `programItemId: Long?`. `WorkoutRunState.Active` and
+- **Start path** (built in phase 2, see above): `WorkoutEngine.start` and `Msg.Start` gain `programItemId: Long?`. `WorkoutRunState.Active` and
   `Session` carry it, and `HistoryRepository.insert` stores it. After the session is saved with `COMPLETED`, the
   engine calls `ProgramRepository.complete(itemId, sessionId)`, which marks the item done and reflows. If the run
   was behind schedule, the reflow starts the next run on the next run day after today. `markUsed` is skipped for

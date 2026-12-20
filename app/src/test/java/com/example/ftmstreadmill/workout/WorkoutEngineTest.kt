@@ -310,6 +310,20 @@ class WorkoutEngineTest {
     }
 
     @Test
+    fun `a program run records its run on the saved session`() = runTest {
+        val engine = newEngine()
+        engine.start(null, workout, countdown = false, programItemId = 42L)
+        runCurrent()
+        assertEquals(42L, engine.active().programItemId)
+        advanceTimeBy(181_000)
+        runCurrent()
+
+        val session = (engine.state.value as WorkoutRunState.Finished).session
+        assertEquals(EndReason.COMPLETED, session.endReason)
+        assertEquals(42L, session.programItemId)
+    }
+
+    @Test
     fun `a distance segment ends when the distance is covered`() = runTest {
         val engine = newEngine()
         val byDistance = Workout(

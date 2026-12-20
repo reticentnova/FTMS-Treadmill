@@ -59,7 +59,13 @@ class WorkoutEngine @Inject constructor(
     val events: Flow<WorkoutEvent> = _events.asSharedFlow()
 
     private sealed interface Msg {
-        data class Start(val workoutId: Long?, val workout: Workout, val countdown: Boolean, val freeRun: Boolean = false) : Msg
+        data class Start(
+            val workoutId: Long?,
+            val workout: Workout,
+            val countdown: Boolean,
+            val freeRun: Boolean = false,
+            val programItemId: Long? = null,
+        ) : Msg
         data class CountdownTick(val secondsLeft: Int) : Msg
         data object BeginRunning : Msg
         data object Tick : Msg
@@ -146,8 +152,9 @@ class WorkoutEngine @Inject constructor(
     // ---- Public API ---------------------------------------------------------------------------
 
     /** [freeRun] is Just run: speed changes are the point, so they aren't flagged as adjustments. */
-    fun start(workoutId: Long?, workout: Workout, countdown: Boolean = true, freeRun: Boolean = false) =
-        send(Msg.Start(workoutId, workout, countdown, freeRun))
+    /** [programItemId] marks this as a program run, so finishing it counts toward the program. */
+    fun start(workoutId: Long?, workout: Workout, countdown: Boolean = true, freeRun: Boolean = false, programItemId: Long? = null) =
+        send(Msg.Start(workoutId, workout, countdown, freeRun, programItemId))
 
     fun pause() = send(Msg.Pause(PauseReason.USER, sendCommand = true))
 
@@ -231,7 +238,10 @@ class WorkoutEngine @Inject constructor(
         lastCommandedSpeed = null
         lastCommandedIncline = null
         startedAtWall = clock.wallMs()
-        val active = WorkoutRunState.Active(msg.workoutId, msg.workout, plan, RunPhase.COUNTDOWN, countdown = COUNTDOWN_SEC, freeRun = msg.freeRun)
+        val active = WorkoutRunState.Active(
+            msg.workoutId, msg.workout, plan, RunPhase.COUNTDOWN, countdown = COUNTDOWN_SEC, freeRun = msg.freeRun,
+            programItemId = msg.programItemId,
+        )
         _state.value = active
         if (!msg.countdown) {
             beginRunning(active, sendStart = true)
@@ -524,6 +534,7 @@ class WorkoutEngine @Inject constructor(
             segments = results.toList(),
             samples = samples.toList(),
             healthConnectExported = false,
+            programItemId = current.programItemId,
         )
         val saved = try {
             session.copy(id = history.insert(session))
