@@ -14,6 +14,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
@@ -136,7 +137,7 @@ fun SplitsTable(session: Session, imperial: Boolean, modifier: Modifier = Modifi
                 val partial = split.meters < length - 1
                 Text(
                     stringResource(if (imperial) R.string.split_mile else R.string.split_km, split.number) +
-                        if (partial) " (" + "%.2f".format(java.util.Locale.getDefault(), split.meters / length) + ")" else "",
+                        if (partial) " (" + "%.2f".format(LocalConfiguration.current.locales[0], split.meters / length) + ")" else "",
                     modifier = Modifier.weight(1f),
                 )
                 Text(Units.formatDuration(split.seconds.roundToInt()), style = Numerals.body, modifier = Modifier.padding(end = 18.dp))

@@ -23,6 +23,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -102,7 +103,7 @@ fun JustRunSheet(
                     onStep = { minutes = (minutes + it * 5).coerceIn(5, 240) },
                 )
                 GoalKind.DISTANCE -> TargetStepper(
-                    Measure.NEUTRAL, stringResource(R.string.ends_distance), "%.2f".format(java.util.Locale.getDefault(), distance),
+                    Measure.NEUTRAL, stringResource(R.string.ends_distance), "%.2f".format(LocalConfiguration.current.locales[0], distance),
                     distanceUnitLabel(imperial),
                     onStep = { distance = (distance + it * distanceStep).coerceIn(distanceStep, 50.0) },
                 )
