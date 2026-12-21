@@ -70,6 +70,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.compositeOver
@@ -395,7 +396,7 @@ private fun SegmentFields(
             )
             SegmentEnd.DISTANCE -> ValueStepper(
                 label = stringResource(R.string.ends_distance),
-                value = "%.2f".format(java.util.Locale.getDefault(), segment.distance),
+                value = "%.2f".format(LocalConfiguration.current.locales[0], segment.distance),
                 unit = distanceUnitLabel(imperial),
                 onDecrease = { viewModel.stepDistance(segment.key, up = false) },
                 onIncrease = { viewModel.stepDistance(segment.key, up = true) },
@@ -671,7 +672,7 @@ private fun draftSummary(segment: DraftSegment, imperial: Boolean): String = str
     R.string.segment_summary,
     when (segment.ends) {
         SegmentEnd.TIME -> Units.formatDuration(segment.durationSec)
-        SegmentEnd.DISTANCE -> "%.2f %s".format(java.util.Locale.getDefault(), segment.distance, distanceUnitLabel(imperial))
+        SegmentEnd.DISTANCE -> "%.2f %s".format(LocalConfiguration.current.locales[0], segment.distance, distanceUnitLabel(imperial))
         SegmentEnd.OPEN -> stringResource(R.string.until_skipped)
     },
     WorkoutFormat.number(segment.speed),
