@@ -67,7 +67,7 @@
     <string name="program_cell_next">up next</string>
     <string name="program_cell_later">not done</string>
 
-    <string name="program_run_planned">Planned for %1$s</string>
+    <string name="program_run_planned">Planned: %1$s</string>
     <string name="program_run_done">Done</string>
     <string name="program_run_unscheduled">Not scheduled</string>
     <string name="program_minutes">%1$d min</string>

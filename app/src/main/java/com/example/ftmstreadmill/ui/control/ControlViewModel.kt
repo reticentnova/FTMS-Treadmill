@@ -127,12 +127,14 @@ class ControlViewModel @Inject constructor(
         }
     }
 
-    /** Called once permissions are granted; reconnects to the last treadmill if nothing is connected. */
+    /** Called once permissions are granted; reconnects to the last treadmill if the setting allows and nothing is connected. */
     fun onPermissionsGranted() {
         if (autoConnectAttempted) return
         autoConnectAttempted = true
         viewModelScope.launch {
-            val last = settingsRepository.settings.first().lastDevice ?: return@launch
+            val settings = settingsRepository.settings.first()
+            if (!settings.autoReconnect) return@launch
+            val last = settings.lastDevice ?: return@launch
             if (controller.connectionState.value is ConnectionState.Idle) controller.connect(last)
         }
     }

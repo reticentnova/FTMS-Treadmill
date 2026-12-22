@@ -26,6 +26,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -110,9 +111,11 @@ fun ProgramBuilderScreen(route: Route.ProgramBuilder, onClose: () -> Unit, onSav
                 title = { Text(stringResource(if (state.isNew) R.string.program_new else R.string.program_edit)) },
                 navigationIcon = { IconButton(onClick = close) { Icon(Icons.Default.Close, stringResource(R.string.close)) } },
                 actions = {
-                    TextButton(onClick = { viewModel.save(onSaved) }, enabled = !state.loading && !state.notFound && !state.saving) {
-                        Text(stringResource(R.string.save))
-                    }
+                    Button(
+                        onClick = { viewModel.save(onSaved) },
+                        enabled = !state.loading && !state.notFound && !state.saving,
+                        modifier = Modifier.padding(end = 8.dp),
+                    ) { Text(stringResource(R.string.save)) }
                 },
             )
         },
