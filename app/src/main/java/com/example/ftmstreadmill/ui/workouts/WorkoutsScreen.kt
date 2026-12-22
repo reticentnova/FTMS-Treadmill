@@ -172,7 +172,8 @@ fun WorkoutsScreen(
         floatingActionButton = {
             ExtendedFloatingActionButton(
                 onClick = onNewWorkout,
-                icon = { Icon(Icons.Default.Add, contentDescription = null) },
+                // The button hides its text from screen readers, so the icon carries the label.
+                icon = { Icon(Icons.Default.Add, contentDescription = stringResource(R.string.new_workout)) },
                 text = { Text(stringResource(R.string.new_workout)) },
                 expanded = scrollBehavior.state.collapsedFraction < 0.5f,
             )

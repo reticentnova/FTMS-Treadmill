@@ -92,6 +92,18 @@ class ControlViewModelTest {
         assertEquals(listOf(device), controller.connectCalls)
     }
 
+    @Test
+    fun `does not connect on its own when automatic reconnect is off`() = runTest(dispatcher) {
+        settings.setLastDevice(device)
+        settings.setAutoReconnect(false)
+        val vm = ControlViewModel(controller, settings)
+
+        vm.onPermissionsGranted()
+        advanceUntilIdle()
+
+        assertTrue(controller.connectCalls.isEmpty())
+    }
+
     private class FakeController : TreadmillController {
         override val connectionState = MutableStateFlow<ConnectionState>(ConnectionState.Idle)
         override val treadmillState = MutableStateFlow(TreadmillState())

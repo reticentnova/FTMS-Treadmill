@@ -407,7 +407,7 @@ private fun ProgramContent(
         }
         val next = progress.next
         val nextDate = next?.plannedDate
-        if (next != null && nextDate != null && nextDate < state.today) {
+        if (program.status != ProgramStatus.PAUSED && next != null && nextDate != null && nextDate < state.today) {
             item { BehindBanner(nextDate, onMoveBack = onMoveBack, onRunNow = { onStart(next) }) }
         }
         if (next != null) {
