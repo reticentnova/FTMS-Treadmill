@@ -148,9 +148,9 @@ internal fun DrawScope.drawPlayhead(x: Float, color: androidx.compose.ui.graphic
     drawPath(tri, color)
 }
 
-/** A circular countdown ring for the current interval. */
+/** A circular countdown ring for the current interval. [drawn] is how much of the arc to show, for a ring that sweeps in. */
 @Composable
-fun ProgressRing(progress: Float, modifier: Modifier = Modifier, strokeWidth: Float = 10f) {
+fun ProgressRing(progress: Float, modifier: Modifier = Modifier, strokeWidth: Float = 10f, drawn: () -> Float = { 1f }) {
     val track = MaterialTheme.colorScheme.surfaceContainerHighest
     val fill = MaterialTheme.colorScheme.onSurface
     Canvas(modifier) {
@@ -160,7 +160,7 @@ fun ProgressRing(progress: Float, modifier: Modifier = Modifier, strokeWidth: Fl
         drawArc(track, 0f, 360f, false, topLeft, arcSize, style = Stroke(stroke))
         // Remaining time shrinks clockwise from the top.
         drawArc(
-            fill, -90f, 360f * (1f - progress.coerceIn(0f, 1f)), false, topLeft, arcSize,
+            fill, -90f, 360f * (1f - progress.coerceIn(0f, 1f)) * drawn(), false, topLeft, arcSize,
             style = Stroke(stroke, cap = StrokeCap.Round),
         )
     }

@@ -22,6 +22,9 @@ internal val Settle = CubicBezierEasing(0.2f, 0f, 0f, 1f)
 private const val BELT_MS = 520
 private const val BLOCK_MS = 322
 
+/** Everything that grows in as a screen opens is done by now. */
+private const val ENTRANCE_MS = 540
+
 /** The system fades its splash screen away over the first screen for about this long; growing under it would go unseen. */
 internal const val SPLASH_MS = 160
 
@@ -35,7 +38,7 @@ internal val LocalScreenOpening = staticCompositionLocalOf { true }
 @Stable
 class Entrance internal constructor(grown: Boolean) {
     /** Milliseconds since the start. */
-    private val clock = Animatable(if (grown) BELT_MS.toFloat() else 0f)
+    private val clock = Animatable(if (grown) ENTRANCE_MS.toFloat() else 0f)
 
     internal var played = grown
         private set
@@ -50,7 +53,7 @@ class Entrance internal constructor(grown: Boolean) {
         if (played) return
         // Counts as played from the start: a screen left halfway is grown when it comes back.
         played = true
-        clock.animateTo(BELT_MS.toFloat(), tween(BELT_MS, delayMs, LinearEasing))
+        clock.animateTo(ENTRANCE_MS.toFloat(), tween(ENTRANCE_MS, delayMs, LinearEasing))
     }
 }
 

@@ -63,11 +63,13 @@ import kotlinx.coroutines.launch
 import androidx.compose.material.icons.outlined.Share
 import com.example.ftmstreadmill.data.export.ExportFormat
 import com.example.ftmstreadmill.ui.theme.Numerals
+import kotlin.math.abs
 import com.example.ftmstreadmill.ui.common.ProgressRing
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.material.icons.outlined.LocalFireDepartment
 import androidx.compose.material3.Surface
@@ -118,7 +120,7 @@ fun HistoryScreen(
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 8.dp, bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                item(key = "week") { WeekCard(state) }
+                item(key = "week") { WeekCard(state, entrance) }
                 item(key = "trends") { TrendsCard(state, entrance) }
                 item(key = "records") { RecordsCard(state) }
                 state.months.forEach { (month, sessions) ->
@@ -140,7 +142,7 @@ fun HistoryScreen(
 }
 
 @Composable
-private fun WeekCard(state: HistoryUiState) {
+private fun WeekCard(state: HistoryUiState, entrance: Entrance) {
     val week = state.thisWeek
     val goal = state.weeklyGoal
     val imperial = state.imperial
@@ -148,8 +150,14 @@ private fun WeekCard(state: HistoryUiState) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             val ringLabel = stringResource(R.string.week_goal_progress, week.sessions, goal)
             Box(Modifier.size(64.dp).semantics { contentDescription = ringLabel }, contentAlignment = Alignment.Center) {
-                ProgressRing(1f - (week.sessions.toFloat() / goal).coerceIn(0f, 1f), Modifier.fillMaxSize(), strokeWidth = 8f)
-                Text("${week.sessions}/$goal", style = Numerals.body)
+                ProgressRing(1f - (week.sessions.toFloat() / goal).coerceIn(0f, 1f), Modifier.fillMaxSize(), strokeWidth = 8f, drawn = { entrance.at(0f, SWEEP_MS) })
+                // A reached goal gets one small nudge as the ring closes.
+                val nudge = if (week.sessions < goal) Modifier else Modifier.graphicsLayer {
+                    val scale = 1f + 0.12f * (1f - abs(2f * entrance.at(NUDGE_DELAY_MS, NUDGE_MS) - 1f))
+                    scaleX = scale
+                    scaleY = scale
+                }
+                Text("${week.sessions}/$goal", style = Numerals.body, modifier = nudge)
             }
             Column(Modifier.weight(1f)) {
                 Text(stringResource(R.string.workouts_this_week), style = MaterialTheme.typography.titleMedium)
@@ -176,6 +184,10 @@ private fun WeekCard(state: HistoryUiState) {
         }
     }
 }
+
+private const val SWEEP_MS = 400
+private const val NUDGE_DELAY_MS = 360f
+private const val NUDGE_MS = 180
 
 /** Bars per week or month, distance or time; the current period is the solid bar. */
 @Composable
