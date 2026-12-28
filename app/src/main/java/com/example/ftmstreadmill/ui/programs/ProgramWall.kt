@@ -1,8 +1,10 @@
 package com.example.ftmstreadmill.ui.programs
 
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -51,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import com.example.ftmstreadmill.R
 import com.example.ftmstreadmill.ui.common.BeltProfile
 import com.example.ftmstreadmill.ui.common.Entrance
+import com.example.ftmstreadmill.ui.common.sinkWhenPressed
 import com.example.ftmstreadmill.ui.theme.Ftms
 import com.example.ftmstreadmill.workout.model.Program
 import com.example.ftmstreadmill.workout.model.ProgramItem
@@ -220,13 +223,15 @@ private fun WallCell(item: ProgramItem, isNext: Boolean, onClick: (() -> Unit)?,
     )
     val name = runName(item)
     val description = listOfNotNull(name, state, item.plannedDate?.let(::formatDay)).joinToString(", ")
+    val interactions = remember { MutableInteractionSource() }
     Box(
         modifier
             .height(48.dp)
+            .sinkWhenPressed(interactions)
             .clip(shape)
             .background(if (item.done || isNext) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainerLow)
             .then(if (isNext) Modifier.border(2.dp, Ftms.colors.speed, shape) else Modifier)
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .then(if (onClick != null) Modifier.clickable(interactions, LocalIndication.current, onClick = onClick) else Modifier)
             .semantics { contentDescription = description },
     ) {
         if (plan != null) {

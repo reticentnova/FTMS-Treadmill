@@ -47,6 +47,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.util.lerp
 import androidx.compose.runtime.setValue
@@ -66,6 +67,7 @@ import com.example.ftmstreadmill.ui.common.EmptyBelt
 import com.example.ftmstreadmill.ui.common.Entrance
 import com.example.ftmstreadmill.ui.common.SegmentedToggle
 import com.example.ftmstreadmill.ui.common.Settle
+import com.example.ftmstreadmill.ui.common.sinkWhenPressed
 import com.example.ftmstreadmill.data.SavedWorkout
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -305,9 +307,11 @@ fun WorkoutCard(
     entrance: Entrance? = null,
 ) {
     val plan = remember(workout) { WorkoutPlan.of(workout) }
+    val interactions = remember { MutableInteractionSource() }
     androidx.compose.material3.Card(
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
+        interactionSource = interactions,
+        modifier = Modifier.fillMaxWidth().sinkWhenPressed(interactions),
         colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
     ) {
         Column(Modifier.padding(start = 16.dp, bottom = 16.dp, end = 4.dp, top = 4.dp)) {
@@ -481,10 +485,12 @@ private fun RecentRow(recent: List<SavedWorkout>, entrance: Entrance, onOpen: (L
         androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             items(recent, key = { it.id }) { item ->
                 val plan = remember(item.workout) { WorkoutPlan.of(item.workout) }
+                val interactions = remember { MutableInteractionSource() }
                 androidx.compose.material3.Card(
                     onClick = { onOpen(item.id) },
+                    interactionSource = interactions,
                     colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-                    modifier = Modifier.width(140.dp),
+                    modifier = Modifier.width(140.dp).sinkWhenPressed(interactions),
                 ) {
                     Column(Modifier.padding(12.dp)) {
                         Text(item.workout.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)

@@ -58,6 +58,7 @@ import com.example.ftmstreadmill.ui.common.EmptyBelt
 import com.example.ftmstreadmill.ui.common.Entrance
 import com.example.ftmstreadmill.ui.common.SegmentedToggle
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import com.example.ftmstreadmill.workout.model.WorkoutPlan
 import kotlinx.coroutines.launch
 import androidx.compose.material.icons.outlined.Share
@@ -81,6 +82,7 @@ import com.example.ftmstreadmill.ui.common.Units
 import com.example.ftmstreadmill.ui.common.WorkoutFormat
 import com.example.ftmstreadmill.ui.common.distanceUnitLabel
 import com.example.ftmstreadmill.ui.common.rememberEntrance
+import com.example.ftmstreadmill.ui.common.sinkWhenPressed
 import com.example.ftmstreadmill.ui.run.SessionSegments
 import com.example.ftmstreadmill.ui.run.SessionStats
 import com.example.ftmstreadmill.ui.run.endReasonText
@@ -292,9 +294,11 @@ private fun RecordsCard(state: HistoryUiState) {
 private fun SessionRow(session: Session, imperial: Boolean, programRun: ProgramRunLabel?, onClick: () -> Unit) {
     // Program workouts are often named after the program ("Couch to 5k week 3"); say each part once.
     val namedAfterProgram = programRun != null && session.workoutName.startsWith(programRun.programName, ignoreCase = true)
+    val interactions = remember { MutableInteractionSource() }
     androidx.compose.material3.Card(
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
+        interactionSource = interactions,
+        modifier = Modifier.fillMaxWidth().sinkWhenPressed(interactions),
         colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {

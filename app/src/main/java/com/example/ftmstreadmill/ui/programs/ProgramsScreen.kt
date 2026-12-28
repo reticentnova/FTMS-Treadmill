@@ -1,6 +1,7 @@
 package com.example.ftmstreadmill.ui.programs
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -84,6 +85,7 @@ import com.example.ftmstreadmill.ui.common.Entrance
 import com.example.ftmstreadmill.ui.common.SettingsAction
 import com.example.ftmstreadmill.ui.common.rememberAnimationsOn
 import com.example.ftmstreadmill.ui.common.rememberEntrance
+import com.example.ftmstreadmill.ui.common.sinkWhenPressed
 import com.example.ftmstreadmill.ui.theme.Ftms
 import com.example.ftmstreadmill.ui.theme.Numerals
 import com.example.ftmstreadmill.ui.theme.PrimaryButtonShape
@@ -515,11 +517,13 @@ private fun whenText(item: ProgramItem, program: Program, today: LocalDate): Str
 
 @Composable
 private fun ScheduleRow(program: Program, onClick: () -> Unit) {
+    val interactions = remember { MutableInteractionSource() }
     Surface(
         onClick = onClick,
+        interactionSource = interactions,
         shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surfaceContainer,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().sinkWhenPressed(interactions),
     ) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(if (program.isScheduled) Icons.Outlined.Notifications else Icons.Outlined.CalendarMonth, contentDescription = null)
