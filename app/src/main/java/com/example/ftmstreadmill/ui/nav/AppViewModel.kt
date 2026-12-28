@@ -4,6 +4,9 @@ import android.content.Context
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.ftmstreadmill.R
+import com.example.ftmstreadmill.data.BackupJson
+import com.example.ftmstreadmill.data.BackupManager
 import com.example.ftmstreadmill.data.SettingsRepository
 import com.example.ftmstreadmill.data.ThemeSettings
 import com.example.ftmstreadmill.data.WorkoutRepository
@@ -27,6 +30,10 @@ import javax.inject.Inject
 sealed interface ImportResult {
     data class Imported(val count: Int) : ImportResult
     data class Failed(val reason: String?) : ImportResult
+
+    /** The file is a whole backup, not workouts. Nothing is restored yet. */
+    data class Backup(val text: String) : ImportResult
+    data class Restored(val workouts: Int, val sessions: Int) : ImportResult
 }
 
 /** Activity-wide state: the running workout for the mini bar, and file imports from other apps. */
@@ -34,6 +41,7 @@ sealed interface ImportResult {
 class AppViewModel @Inject constructor(
     val engine: WorkoutEngine,
     private val workouts: WorkoutRepository,
+    private val backup: BackupManager,
     settings: SettingsRepository,
     undoMessages: com.example.ftmstreadmill.ui.common.UndoMessages,
     @ApplicationContext private val context: Context,
@@ -69,18 +77,34 @@ class AppViewModel @Inject constructor(
     fun import(uri: Uri) {
         viewModelScope.launch { _imports.send(importFrom(context, workouts, uri)) }
     }
+
+    fun restore(text: String) {
+        viewModelScope.launch { _imports.send(restoreFrom(context, backup, text)) }
+    }
 }
 
-/** Reads a workout file through the content resolver and saves what it contains. */
+/** Reads a workout file through the content resolver and saves what it contains. A backup is only recognized. */
 suspend fun importFrom(context: Context, workouts: WorkoutRepository, uri: Uri): ImportResult = try {
     val text = withContext(Dispatchers.IO) {
         context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
     } ?: throw IOException("Could not open file")
-    ImportResult.Imported(workouts.import(text))
+    if (withContext(Dispatchers.Default) { BackupJson.isBackup(text) }) {
+        ImportResult.Backup(text)
+    } else {
+        ImportResult.Imported(workouts.import(text))
+    }
 } catch (e: WorkoutFormatException) {
     ImportResult.Failed(e.message)
 } catch (e: IOException) {
     ImportResult.Failed(null)
 } catch (e: SecurityException) {
     ImportResult.Failed(null)
+}
+
+/** Adds what's missing from a backup's [text]. */
+suspend fun restoreFrom(context: Context, backup: BackupManager, text: String): ImportResult = try {
+    val restored = backup.restore(text)
+    ImportResult.Restored(restored.workouts, restored.sessions)
+} catch (e: WorkoutFormatException) {
+    ImportResult.Failed(context.getString(R.string.restore_failed))
 }

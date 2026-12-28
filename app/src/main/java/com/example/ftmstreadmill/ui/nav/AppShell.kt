@@ -109,11 +109,11 @@ fun AppShell(appViewModel: AppViewModel) {
         appViewModel.openTodayEvents.collect { navigator.selectTab(Route.Control) }
     }
 
-    val importedText = importMessages()
+    val res = LocalResources.current
     LaunchedEffect(appViewModel) {
         appViewModel.imports.collect { result ->
             if (result is ImportResult.Imported) navigator.selectTab(Route.Workouts)
-            snackbar.showSnackbar(importedText(result))
+            snackbar.showImport(result, res, onRestore = appViewModel::restore)
         }
     }
 
@@ -305,18 +305,6 @@ private fun NowRunningBar(
                     else -> Unit
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun importMessages(): (ImportResult) -> String {
-    val res = LocalResources.current
-    val failed = stringResource(R.string.import_failed)
-    return { result ->
-        when (result) {
-            is ImportResult.Imported -> res.getQuantityString(R.plurals.imported_workouts, result.count, result.count)
-            is ImportResult.Failed -> result.reason ?: failed
         }
     }
 }

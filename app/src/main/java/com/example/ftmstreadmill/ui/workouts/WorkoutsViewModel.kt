@@ -6,10 +6,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.ftmstreadmill.data.PresetWorkout
 import com.example.ftmstreadmill.data.SavedWorkout
+import com.example.ftmstreadmill.data.BackupManager
 import com.example.ftmstreadmill.data.SettingsRepository
 import com.example.ftmstreadmill.data.WorkoutRepository
 import com.example.ftmstreadmill.ui.nav.ImportResult
 import com.example.ftmstreadmill.ui.nav.importFrom
+import com.example.ftmstreadmill.ui.nav.restoreFrom
 import com.example.ftmstreadmill.workout.io.WorkoutJson
 import com.example.ftmstreadmill.workout.model.Workout
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -56,6 +58,7 @@ data class PendingExport(val fileName: String, val json: String)
 @HiltViewModel
 class WorkoutsViewModel @Inject constructor(
     private val repository: WorkoutRepository,
+    private val backup: BackupManager,
     settings: SettingsRepository,
     @ApplicationContext private val context: Context,
 ) : ViewModel() {
@@ -135,6 +138,10 @@ class WorkoutsViewModel @Inject constructor(
             if (result is ImportResult.Imported) showPresets.value = false
             _messages.send(WorkoutsMessage.Imported(result))
         }
+    }
+
+    fun restore(text: String) {
+        viewModelScope.launch { _messages.send(WorkoutsMessage.Imported(restoreFrom(context, backup, text))) }
     }
 
     /** Prepares an export and returns the suggested file name for the system file picker. */
