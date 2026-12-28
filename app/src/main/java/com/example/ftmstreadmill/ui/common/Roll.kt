@@ -29,6 +29,7 @@ internal class Roll {
     var offset by mutableFloatStateOf(0f)
         private set
     private var direction = 0f
+    private var rolls = 0
     private var old: TextLayoutResult? = null
     private var current: TextLayoutResult? = null
 
@@ -44,9 +45,19 @@ internal class Roll {
         direction = if (up) 1f else -1f
         offset = direction + offset.coerceIn(-0.5f, 0.5f)
         old = current
+        rolls++
     }
 
-    suspend fun play() = animate(offset, 0f, animationSpec = tween(ROLL_MS, easing = Settle)) { value, _ -> offset = value }
+    /** Puts the text in place at once, whatever is still playing. */
+    fun stop() {
+        offset = 0f
+        rolls++
+    }
+
+    suspend fun play() {
+        val roll = rolls
+        animate(offset, 0f, animationSpec = tween(ROLL_MS, easing = Settle)) { value, _ -> if (roll == rolls) offset = value }
+    }
 
     fun Modifier.rolling(oldColor: Color): Modifier = drawWithContent {
         if (offset == 0f) return@drawWithContent drawContent()

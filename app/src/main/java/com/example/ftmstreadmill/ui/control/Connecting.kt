@@ -73,31 +73,47 @@ private const val BREATH_MS = 900
 private val EaseInOut = CubicBezierEasing(0.42f, 0f, 0.58f, 1f)
 
 /**
- * The dashes for speed and incline roll once into the first numbers when the treadmill connects. That's only drawing:
- * the numbers under it are the live ones from the first moment, and once it's over nothing here touches them again.
+ * The dashes for speed and incline roll once into the first numbers when the treadmill connects with its belt stopped.
+ * That's only drawing: the numbers under it are the live ones from the first moment, and once it's over nothing here
+ * touches them again. Someone on a moving belt must see their speed at once, so then nothing rolls.
  */
 @Stable
 internal class FirstNumbers {
     val speed = Roll()
     val incline = Roll()
-    private var waiting = false
 
-    /** Call it with every new state. Only a connection seen being made on this screen rolls. */
-    fun onState(connecting: Boolean, ready: Boolean) {
-        if (waiting && ready) {
-            speed.start(up = true)
-            incline.start(up = true)
+    /** A connection is being made on this screen, and a speed that's known by now came over it. */
+    private var fresh = false
+
+    /**
+     * Call it with every new state. [speedKmh] is null until the treadmill has reported one, and after a lost
+     * connection it's still the last one from before, so neither says that the belt is stopped now.
+     */
+    fun onState(connection: ConnectionState, speedKmh: Double?) {
+        if (connection is ConnectionState.Ready) {
+            if (speedKmh != 0.0) {
+                speed.stop()
+                incline.stop()
+            } else if (fresh) {
+                speed.start(up = true)
+                incline.start(up = true)
+            }
+            fresh = false
+        } else {
+            speed.stop()
+            incline.stop()
+            // The first readings come while initializing, so only then can a known speed be a new one.
+            fresh = connection.isConnecting && (speedKmh == null || fresh && connection is ConnectionState.Initializing)
         }
-        waiting = connecting
     }
 }
 
 @Composable
-internal fun rememberFirstNumbers(connection: ConnectionState): FirstNumbers {
+internal fun rememberFirstNumbers(connection: ConnectionState, speedKmh: Double?): FirstNumbers {
     val numbers = remember { FirstNumbers() }
     val animationsOn = rememberAnimationsOn()
     val ready = connection is ConnectionState.Ready
-    SideEffect { if (animationsOn) numbers.onState(connection.isConnecting, ready) }
+    SideEffect { if (animationsOn) numbers.onState(connection, speedKmh) }
     LaunchedEffect(ready) {
         if (!ready || numbers.speed.offset == 0f) return@LaunchedEffect
         launch { numbers.speed.play() }
@@ -117,7 +133,7 @@ private fun ConnectingPreview() = FtmsTheme {
         1 -> ConnectionState.Connecting(device, attempt = 1)
         else -> ConnectionState.Ready(device, hasControl = true)
     }
-    val numbers = rememberFirstNumbers(connection)
+    val numbers = rememberFirstNumbers(connection, speedKmh = if (connection is ConnectionState.Ready) 0.0 else null)
     val color = Ftms.colors.speed
     Surface {
         Column(Modifier.padding(24.dp)) {

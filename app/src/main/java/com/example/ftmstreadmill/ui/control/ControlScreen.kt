@@ -108,7 +108,7 @@ fun ControlScreen(
     val today by todayViewModel.uiState.collectAsStateWithLifecycle()
     // This tab stays underneath the others, so it only ever opens with the app.
     val entrance = rememberEntrance(ready = today.program != null, delayMs = SPLASH_MS)
-    val firstNumbers = rememberFirstNumbers(state.connection)
+    val firstNumbers = rememberFirstNumbers(state.connection, state.treadmill.data.speedKmh)
     var moveItemId by rememberSaveable { mutableStateOf<Long?>(null) }
     val scope = rememberCoroutineScope()
     val runState by justRun.runState.collectAsStateWithLifecycle()
@@ -539,9 +539,9 @@ private fun ConnectedContent(
     val inclineLabel = stringResource(R.string.metric_incline)
     val speedUnit = speedUnitLabel(imperial)
 
-    // Only for the moment the dashes make way; the numbers themselves are always the latest.
-    val speedRoll = firstNumbers.speed.run { Modifier.rolling(Ftms.colors.speed.copy(alpha = DASH_ALPHA)) }
-    val inclineRoll = firstNumbers.incline.run { Modifier.rolling(Ftms.colors.incline.copy(alpha = DASH_ALPHA)) }
+    // Only for the moment the dashes make way, and never on a moving belt; the numbers themselves are always the latest.
+    val speedRoll = if (moving) Modifier else firstNumbers.speed.run { Modifier.rolling(Ftms.colors.speed.copy(alpha = DASH_ALPHA)) }
+    val inclineRoll = if (moving) Modifier else firstNumbers.incline.run { Modifier.rolling(Ftms.colors.incline.copy(alpha = DASH_ALPHA)) }
     Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
         Readout(speedLabel, Units.formatSpeed(data.speedKmh ?: 0.0, imperial), speedUnit, Ftms.colors.speed, Modifier.weight(1f), numberModifier = speedRoll)
         Readout(inclineLabel, Units.formatIncline(data.inclinePercent ?: 0.0), stringResource(R.string.unit_percent), Ftms.colors.incline, Modifier.weight(1f), numberModifier = inclineRoll)
