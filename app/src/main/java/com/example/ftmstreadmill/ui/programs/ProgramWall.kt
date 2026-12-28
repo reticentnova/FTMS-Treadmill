@@ -34,6 +34,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -48,6 +49,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.ftmstreadmill.R
 import com.example.ftmstreadmill.ui.common.BeltProfile
+import com.example.ftmstreadmill.ui.common.Entrance
 import com.example.ftmstreadmill.ui.theme.Ftms
 import com.example.ftmstreadmill.workout.model.Program
 import com.example.ftmstreadmill.workout.model.ProgramItem
@@ -116,13 +118,18 @@ private fun ChipLabel(icon: ImageVector, text: String) {
     }
 }
 
-/** One tick per run, grouped by week: done ticks solid, the next one in the speed color. */
+/**
+ * One tick per run, grouped by week: done ticks solid, the next one in the speed color. With an [entrance] those fill
+ * in, one after the other, when the screen opens.
+ */
 @Composable
-fun ProgramRuler(program: Program, progress: ProgramProgress, modifier: Modifier = Modifier) {
+fun ProgramRuler(program: Program, progress: ProgramProgress, modifier: Modifier = Modifier, entrance: Entrance? = null) {
     val done = MaterialTheme.colorScheme.onSurface
     val next = Ftms.colors.speed
     val later = MaterialTheme.colorScheme.outlineVariant
     val description = stringResource(R.string.program_progress_description, progress.done, progress.total)
+    val filled = program.items.count { it.done || it.id == progress.next?.id }
+    var index = 0
     Row(
         modifier.fillMaxWidth().height(10.dp).clearAndSetSemantics { contentDescription = description },
         horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -133,14 +140,24 @@ fun ProgramRuler(program: Program, progress: ProgramProgress, modifier: Modifier
                     val color = when {
                         item.done -> done
                         item.id == progress.next?.id -> next
-                        else -> later
+                        else -> null
                     }
-                    Box(Modifier.weight(1f).fillMaxSize().clip(RoundedCornerShape(2.dp)).background(color))
+                    val turn = if (color != null) index++ else 0
+                    Box(
+                        Modifier.weight(1f).fillMaxSize().clip(RoundedCornerShape(2.dp)).drawBehind {
+                            val shown = if (color == null) 0f else entrance?.inTurn(turn, filled, TICK_MS, RULER_MS) ?: 1f
+                            if (shown < 1f) drawRect(later)
+                            if (color != null) drawRect(color, size = size.copy(width = size.width * shown))
+                        },
+                    )
                 }
             }
         }
     }
 }
+
+private const val TICK_MS = 130
+private const val RULER_MS = 350
 
 // ---- Wall --------------------------------------------------------------------------------------------------------
 

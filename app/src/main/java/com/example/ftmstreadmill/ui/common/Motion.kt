@@ -46,8 +46,11 @@ class Entrance internal constructor(grown: Boolean) {
     /** How far along something is, 0 to 1, if it waits [delayMs] and then moves for [durationMs]. Read it only while drawing. */
     fun at(delayMs: Float, durationMs: Int): Float = moved(clock.value, delayMs, durationMs)
 
+    /** Like [at], for number [index] of [count] that move in turn for [eachMs], the last one ending at [totalMs]. */
+    fun inTurn(index: Int, count: Int, eachMs: Int, totalMs: Int): Float = at(delayInTurn(index, count, eachMs, totalMs), eachMs)
+
     /** How grown block [index] of a belt with [count] blocks is, 0 to 1. */
-    fun block(index: Int, count: Int): Float = at(delayInTurn(index, count, BLOCK_MS, BELT_MS), BLOCK_MS)
+    fun block(index: Int, count: Int): Float = inTurn(index, count, BLOCK_MS, BELT_MS)
 
     internal suspend fun play(delayMs: Int) {
         if (played) return

@@ -394,7 +394,7 @@ private fun ProgramContent(
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 program.goal?.let { Text(it, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 StatusChip(program, progress, state.behindCount)
-                ProgramRuler(program, progress, Modifier.padding(top = 4.dp))
+                ProgramRuler(program, progress, Modifier.padding(top = 4.dp), entrance)
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     Text(stringResource(R.string.program_runs_done, progress.done, progress.total), style = MaterialTheme.typography.bodyMedium)
                     if (!progress.isFinished) {
