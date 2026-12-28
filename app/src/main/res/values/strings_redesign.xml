@@ -159,6 +159,7 @@
     <string name="restore">Restore</string>
     <string name="backup_saved">Backup saved</string>
     <string name="backup_failed">The backup couldn\'t be saved.</string>
+    <string name="backup_opened">This is a backup. Restoring it adds anything that\'s missing here.</string>
     <string name="restored">Restored %1$d workouts and %2$d history entries</string>
     <string name="restore_failed">The backup couldn\'t be read.</string>
 </resources>

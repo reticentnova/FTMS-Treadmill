@@ -14,6 +14,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import java.time.LocalDate
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -121,6 +124,14 @@ object BackupJson {
             },
         )
         return json.encodeToString(BackupFile.serializer(), file)
+    }
+
+    /** True for a file that says it's a backup, even one [decode] would then reject as damaged. */
+    fun isBackup(text: String): Boolean = try {
+        val root = json.parseToJsonElement(text) as? JsonObject
+        (root?.get("format") as? JsonPrimitive)?.contentOrNull == BackupFile.FORMAT
+    } catch (e: SerializationException) {
+        false
     }
 
     /** Throws [WorkoutFormatException] with a readable message when the file isn't a backup. */

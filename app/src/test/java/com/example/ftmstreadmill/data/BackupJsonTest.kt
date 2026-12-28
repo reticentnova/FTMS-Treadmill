@@ -3,6 +3,7 @@ package com.example.ftmstreadmill.data
 import com.example.ftmstreadmill.data.BackupJson.toProgram
 import com.example.ftmstreadmill.data.BackupJson.toSession
 import com.example.ftmstreadmill.workout.io.WorkoutFormatException
+import com.example.ftmstreadmill.workout.io.WorkoutJson
 import com.example.ftmstreadmill.workout.model.EndReason
 import com.example.ftmstreadmill.workout.model.Program
 import com.example.ftmstreadmill.workout.model.ProgramItem
@@ -13,6 +14,7 @@ import com.example.ftmstreadmill.workout.model.Session
 import com.example.ftmstreadmill.workout.model.SpeedSample
 import com.example.ftmstreadmill.workout.model.Workout
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -37,6 +39,15 @@ class BackupJsonTest {
         assertEquals(workout, back.workouts.single().workout)
         assertTrue(back.workouts.single().favorite)
         assertEquals(session.copy(id = 0, workoutId = null), back.sessions.single().toSession())
+    }
+
+    @Test
+    fun `tells a backup from the other files the app opens`() {
+        assertTrue(BackupJson.isBackup(BackupJson.encode(listOf(saved), listOf(session), now = 99)))
+        assertTrue(BackupJson.isBackup(BackupJson.encode(emptyList(), emptyList(), now = 99)))
+        assertFalse(BackupJson.isBackup(WorkoutJson.encode(workout)))
+        assertFalse(BackupJson.isBackup(WorkoutJson.encodeAll(listOf(workout, workout.copy(name = "Flat")))))
+        for (other in listOf("not json", "", "[]", """{ "format": { "a": 1 } }""")) assertFalse(BackupJson.isBackup(other))
     }
 
     @Test
