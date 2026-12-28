@@ -45,6 +45,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.util.lerp
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -61,6 +65,7 @@ import com.example.ftmstreadmill.R
 import com.example.ftmstreadmill.ui.common.EmptyBelt
 import com.example.ftmstreadmill.ui.common.Entrance
 import com.example.ftmstreadmill.ui.common.SegmentedToggle
+import com.example.ftmstreadmill.ui.common.Settle
 import com.example.ftmstreadmill.data.SavedWorkout
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -74,6 +79,7 @@ import com.example.ftmstreadmill.ui.common.BeltProfile
 import com.example.ftmstreadmill.ui.common.Units
 import com.example.ftmstreadmill.ui.common.WorkoutFormat
 import com.example.ftmstreadmill.ui.common.distanceUnitLabel
+import com.example.ftmstreadmill.ui.common.rememberAnimationsOn
 import com.example.ftmstreadmill.ui.common.rememberEntrance
 import com.example.ftmstreadmill.ui.nav.showImport
 import com.example.ftmstreadmill.workout.io.WorkoutJson
@@ -314,12 +320,7 @@ fun WorkoutCard(
                     modifier = Modifier.weight(1f),
                 )
                 if (favorite != null) {
-                    androidx.compose.material3.IconToggleButton(checked = favorite, onCheckedChange = { onFavorite() }) {
-                        Icon(
-                            if (favorite) Icons.Filled.Star else Icons.Outlined.StarBorder,
-                            stringResource(R.string.favorite_workout, workout.name),
-                        )
-                    }
+                    FavoriteStar(favorite, stringResource(R.string.favorite_workout, workout.name), onFavorite)
                 }
                 var expanded by remember { mutableStateOf(false) }
                 Box {
@@ -344,6 +345,49 @@ fun WorkoutCard(
             }
         }
     }
+}
+
+/** The star pops once when it's tapped on, and only settles when it's tapped off. */
+@Composable
+private fun FavoriteStar(favorite: Boolean, description: String, onClick: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    val animationsOn = rememberAnimationsOn()
+    val clock = remember { Animatable(1f) }
+    var on by remember { mutableStateOf(favorite) }
+    androidx.compose.material3.IconToggleButton(
+        checked = favorite,
+        onCheckedChange = {
+            if (animationsOn) {
+                on = it
+                scope.launch {
+                    clock.snapTo(0f)
+                    clock.animateTo(1f, tween(if (it) STAR_ON_MS else STAR_OFF_MS, easing = Settle))
+                }
+            }
+            onClick()
+        },
+    ) {
+        Icon(
+            if (favorite) Icons.Filled.Star else Icons.Outlined.StarBorder,
+            description,
+            Modifier.graphicsLayer {
+                val scale = starScale(clock.value, on)
+                scaleX = scale
+                scaleY = scale
+            },
+        )
+    }
+}
+
+private const val STAR_ON_MS = 200
+private const val STAR_OFF_MS = 120
+private const val STAR_PEAK = 0.55f
+
+/** The star's size at [t], 0 to 1: a pop past full size when it turns [on], a small settle when it turns off. */
+internal fun starScale(t: Float, on: Boolean): Float = when {
+    !on -> lerp(0.85f, 1f, t)
+    t < STAR_PEAK -> lerp(0.7f, 1.22f, t / STAR_PEAK)
+    else -> lerp(1.22f, 1f, (t - STAR_PEAK) / (1f - STAR_PEAK))
 }
 
 /** "35 min   9 intervals   ≈2.1 mi"; an open-ended workout has no total. */
