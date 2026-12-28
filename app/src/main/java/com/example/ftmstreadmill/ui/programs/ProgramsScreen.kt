@@ -3,6 +3,7 @@ package com.example.ftmstreadmill.ui.programs
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -82,7 +83,11 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.ftmstreadmill.R
 import com.example.ftmstreadmill.ui.common.BeltProfile
+import com.example.ftmstreadmill.ui.common.Entrance
 import com.example.ftmstreadmill.ui.common.SettingsAction
+import com.example.ftmstreadmill.ui.common.rememberAnimationsOn
+import com.example.ftmstreadmill.ui.common.rememberEntrance
+import com.example.ftmstreadmill.ui.common.sinkWhenPressed
 import com.example.ftmstreadmill.ui.theme.Ftms
 import com.example.ftmstreadmill.ui.theme.Numerals
 import com.example.ftmstreadmill.ui.theme.PrimaryButtonShape
@@ -121,7 +126,10 @@ fun ProgramsScreen(
     val snackbar = remember { SnackbarHostState() }
     val res = LocalResources.current
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+    val entrance = rememberEntrance(ready = !state.loading)
     var sheet by remember { mutableStateOf<ProgramSheet?>(null) }
+    var mark by remember { mutableStateOf<RunMark?>(null) }
+    val animationsOn = rememberAnimationsOn()
     var showBusy by remember { mutableStateOf(false) }
     var confirmRestart by remember { mutableStateOf(false) }
     val program = state.selected
@@ -152,6 +160,14 @@ fun ProgramsScreen(
                 if (viewModel.connect()) snackbar.showSnackbar(res.getString(R.string.program_connecting)) else onConnect()
             }
         }
+    }
+
+    // The change on the wall starts when the run itself has changed.
+    val marked = mark?.takeIf { m -> program?.items?.any { it.id == m.itemId && it.done == m.done } == true }
+    LaunchedEffect(marked) {
+        if (marked == null) return@LaunchedEffect
+        marked.play()
+        mark = null
     }
 
     Scaffold(
@@ -186,6 +202,8 @@ fun ProgramsScreen(
                 program = program,
                 progress = progress,
                 padding = padding,
+                entrance = entrance,
+                change = marked?.change,
                 onStart = ::startRun,
                 onOpenRun = { sheet = ProgramSheet.Run(it.id) },
                 onSchedule = { sheet = ProgramSheet.Schedule },
@@ -217,6 +235,7 @@ fun ProgramsScreen(
                 },
                 onSetDone = { done ->
                     sheet = null
+                    if (animationsOn) mark = RunMark(item.id, done, inColor = item.id == progress?.next?.id)
                     viewModel.setDone(item, done)
                     val name = runNameFor(res, item)
                     scope.launch {
@@ -403,6 +422,8 @@ private fun ProgramContent(
     program: Program,
     progress: ProgramProgress,
     padding: PaddingValues,
+    entrance: Entrance,
+    change: CellChange?,
     onStart: (ProgramItem) -> Unit,
     onOpenRun: (ProgramItem) -> Unit,
     onSchedule: () -> Unit,
@@ -417,7 +438,7 @@ private fun ProgramContent(
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 program.goal?.let { Text(it, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 StatusChip(program, progress, state.behindCount)
-                ProgramRuler(program, progress, Modifier.padding(top = 4.dp))
+                ProgramRuler(program, progress, Modifier.padding(top = 4.dp), entrance)
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     Text(stringResource(R.string.program_runs_done, progress.done, progress.total), style = MaterialTheme.typography.bodyMedium)
                     if (!progress.isFinished) {
@@ -440,7 +461,7 @@ private fun ProgramContent(
         }
         if (next != null) {
             item { SectionTitle(stringResource(R.string.program_up_next)) }
-            item { UpNextCard(next, program, state.today, onStart = { onStart(next) }) }
+            item { UpNextCard(next, program, state.today, entrance, onStart = { onStart(next) }) }
         } else {
             item { Text(stringResource(R.string.program_finished_body), style = MaterialTheme.typography.bodyLarge) }
         }
@@ -460,7 +481,7 @@ private fun ProgramContent(
             }
         }
         item { SectionTitle(stringResource(R.string.program_all_runs)) }
-        item { ProgramWall(program, progress, onOpen = onOpenRun) }
+        item { ProgramWall(program, progress, onOpen = onOpenRun, change = change) }
         item {
             Text(stringResource(R.string.program_all_runs_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -490,7 +511,7 @@ private fun BehindBanner(date: LocalDate, onMoveBack: () -> Unit, onRunNow: () -
 }
 
 @Composable
-private fun UpNextCard(item: ProgramItem, program: Program, today: LocalDate, onStart: () -> Unit) {
+private fun UpNextCard(item: ProgramItem, program: Program, today: LocalDate, entrance: Entrance, onStart: () -> Unit) {
     val plan = rememberPlan(item)
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
         Column(Modifier.padding(16.dp)) {
@@ -504,7 +525,7 @@ private fun UpNextCard(item: ProgramItem, program: Program, today: LocalDate, on
             (item.workout.description ?: item.workout.name).let {
                 Text(it, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = 8.dp, bottom = 12.dp))
             }
-            plan?.let { BeltProfile(it, Modifier.fillMaxWidth().height(56.dp), description = stringResource(R.string.profile_chart_description)) }
+            plan?.let { BeltProfile(it, Modifier.fillMaxWidth().height(56.dp), description = stringResource(R.string.profile_chart_description), entrance = entrance) }
             Button(onClick = onStart, shape = PrimaryButtonShape, modifier = Modifier.fillMaxWidth().padding(top = 16.dp).heightIn(min = 56.dp)) {
                 Icon(Icons.Default.PlayArrow, contentDescription = null)
                 Text(stringResource(R.string.program_start_run), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = 8.dp))
@@ -523,11 +544,13 @@ private fun whenText(item: ProgramItem, program: Program, today: LocalDate): Str
 
 @Composable
 private fun ScheduleRow(program: Program, onClick: () -> Unit) {
+    val interactions = remember { MutableInteractionSource() }
     Surface(
         onClick = onClick,
+        interactionSource = interactions,
         shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surfaceContainer,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().sinkWhenPressed(interactions),
     ) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(if (program.isScheduled) Icons.Outlined.Notifications else Icons.Outlined.CalendarMonth, contentDescription = null)

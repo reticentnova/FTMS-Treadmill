@@ -43,6 +43,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.ftmstreadmill.R
 import com.example.ftmstreadmill.ui.common.BeltProfile
+import com.example.ftmstreadmill.ui.common.Entrance
 import com.example.ftmstreadmill.ui.programs.DoneBadge
 import com.example.ftmstreadmill.ui.programs.formatDay
 import com.example.ftmstreadmill.ui.programs.relativeDay
@@ -72,6 +73,7 @@ fun TodayCard(
     onNotToday: (ProgramItem) -> Unit,
     onRunEarly: (ProgramItem) -> Unit,
     onDismissFinish: (Program) -> Unit,
+    entrance: Entrance? = null,
 ) {
     val finished = state.finished
     if (finished != null) {
@@ -123,6 +125,7 @@ fun TodayCard(
                     it,
                     Modifier.fillMaxWidth().padding(top = 8.dp).height(44.dp),
                     description = stringResource(R.string.profile_chart_description),
+                    entrance = entrance,
                 )
             }
             WeekStrip(ProgramToday.weekStrip(program.items, today, firstDayOfWeek()), Modifier.padding(vertical = 10.dp))

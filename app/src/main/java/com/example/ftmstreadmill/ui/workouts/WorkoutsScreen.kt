@@ -45,6 +45,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.util.lerp
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -59,7 +64,12 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.ftmstreadmill.R
 import com.example.ftmstreadmill.ui.common.EmptyBelt
+import com.example.ftmstreadmill.ui.common.Entrance
 import com.example.ftmstreadmill.ui.common.SegmentedToggle
+import com.example.ftmstreadmill.ui.common.Settle
+import com.example.ftmstreadmill.ui.common.rememberAnimationsOn
+import com.example.ftmstreadmill.ui.common.rememberEntrance
+import com.example.ftmstreadmill.ui.common.sinkWhenPressed
 import com.example.ftmstreadmill.data.SavedWorkout
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -98,6 +108,7 @@ fun WorkoutsScreen(
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
+    val entrance = rememberEntrance(ready = !state.loading)
 
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let(viewModel::import)
@@ -198,6 +209,7 @@ fun WorkoutsScreen(
                             workout = preset.workout,
                             imperial = state.imperial,
                             onClick = { onOpenPreset(preset.id) },
+                            entrance = entrance,
                             menu = { close ->
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.add_to_my_workouts)) },
@@ -223,7 +235,7 @@ fun WorkoutsScreen(
                 else -> WorkoutList {
                     if (state.query.isBlank() && state.recent.isNotEmpty()) {
                         item(key = "recent") {
-                            RecentRow(state.recent, onOpen = onOpenSaved)
+                            RecentRow(state.recent, entrance, onOpen = onOpenSaved)
                         }
                         item(key = "all") {
                             Text(stringResource(R.string.all_workouts), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp))
@@ -234,6 +246,7 @@ fun WorkoutsScreen(
                             workout = item.workout,
                             imperial = state.imperial,
                             onClick = { onOpenSaved(item.id) },
+                            entrance = entrance,
                             favorite = item.favorite,
                             onFavorite = { viewModel.toggleFavorite(item) },
                             menu = { close ->
@@ -295,11 +308,14 @@ fun WorkoutCard(
     menu: @Composable (close: () -> Unit) -> Unit,
     favorite: Boolean? = null,
     onFavorite: () -> Unit = {},
+    entrance: Entrance? = null,
 ) {
     val plan = remember(workout) { WorkoutPlan.of(workout) }
+    val interactions = remember { MutableInteractionSource() }
     androidx.compose.material3.Card(
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
+        interactionSource = interactions,
+        modifier = Modifier.fillMaxWidth().sinkWhenPressed(interactions),
         colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
     ) {
         Column(Modifier.padding(start = 16.dp, bottom = 16.dp, end = 4.dp, top = 4.dp)) {
@@ -312,12 +328,7 @@ fun WorkoutCard(
                     modifier = Modifier.weight(1f),
                 )
                 if (favorite != null) {
-                    androidx.compose.material3.IconToggleButton(checked = favorite, onCheckedChange = { onFavorite() }) {
-                        Icon(
-                            if (favorite) Icons.Filled.Star else Icons.Outlined.StarBorder,
-                            stringResource(R.string.favorite_workout, workout.name),
-                        )
-                    }
+                    FavoriteStar(favorite, stringResource(R.string.favorite_workout, workout.name), onFavorite)
                 }
                 var expanded by remember { mutableStateOf(false) }
                 Box {
@@ -337,11 +348,54 @@ fun WorkoutCard(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                BeltProfile(plan, Modifier.fillMaxWidth().height(44.dp))
+                BeltProfile(plan, Modifier.fillMaxWidth().height(44.dp), entrance = entrance)
                 Text(workoutStats(plan, imperial), style = MaterialTheme.typography.labelLarge)
             }
         }
     }
+}
+
+/** The star pops once when it's tapped on, and only settles when it's tapped off. */
+@Composable
+private fun FavoriteStar(favorite: Boolean, description: String, onClick: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    val animationsOn = rememberAnimationsOn()
+    val clock = remember { Animatable(1f) }
+    var on by remember { mutableStateOf(favorite) }
+    androidx.compose.material3.IconToggleButton(
+        checked = favorite,
+        onCheckedChange = {
+            if (animationsOn) {
+                on = it
+                scope.launch {
+                    clock.snapTo(0f)
+                    clock.animateTo(1f, tween(if (it) STAR_ON_MS else STAR_OFF_MS, easing = Settle))
+                }
+            }
+            onClick()
+        },
+    ) {
+        Icon(
+            if (favorite) Icons.Filled.Star else Icons.Outlined.StarBorder,
+            description,
+            Modifier.graphicsLayer {
+                val scale = starScale(clock.value, on)
+                scaleX = scale
+                scaleY = scale
+            },
+        )
+    }
+}
+
+private const val STAR_ON_MS = 200
+private const val STAR_OFF_MS = 120
+private const val STAR_PEAK = 0.55f
+
+/** The star's size at [t], 0 to 1: a pop past full size when it turns [on], a small settle when it turns off. */
+internal fun starScale(t: Float, on: Boolean): Float = when {
+    !on -> lerp(0.85f, 1f, t)
+    t < STAR_PEAK -> lerp(0.7f, 1.22f, t / STAR_PEAK)
+    else -> lerp(1.22f, 1f, (t - STAR_PEAK) / (1f - STAR_PEAK))
 }
 
 /** "35 min   9 intervals   ≈2.1 mi"; an open-ended workout has no total. */
@@ -429,16 +483,18 @@ private fun SortButton(sort: LibrarySort, onSort: (LibrarySort) -> Unit) {
 
 /** Workouts run before, as small cards in a horizontal row. */
 @Composable
-private fun RecentRow(recent: List<SavedWorkout>, onOpen: (Long) -> Unit) {
+private fun RecentRow(recent: List<SavedWorkout>, entrance: Entrance, onOpen: (Long) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(stringResource(R.string.recently_used), style = MaterialTheme.typography.titleSmall)
         androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             items(recent, key = { it.id }) { item ->
                 val plan = remember(item.workout) { WorkoutPlan.of(item.workout) }
+                val interactions = remember { MutableInteractionSource() }
                 androidx.compose.material3.Card(
                     onClick = { onOpen(item.id) },
+                    interactionSource = interactions,
                     colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-                    modifier = Modifier.width(140.dp),
+                    modifier = Modifier.width(140.dp).sinkWhenPressed(interactions),
                 ) {
                     Column(Modifier.padding(12.dp)) {
                         Text(item.workout.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -447,7 +503,7 @@ private fun RecentRow(recent: List<SavedWorkout>, onOpen: (Long) -> Unit) {
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        BeltProfile(plan, Modifier.fillMaxWidth().padding(top = 8.dp).height(32.dp))
+                        BeltProfile(plan, Modifier.fillMaxWidth().padding(top = 8.dp).height(32.dp), entrance = entrance)
                     }
                 }
             }

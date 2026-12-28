@@ -55,22 +55,25 @@ import com.example.ftmstreadmill.R
 import com.example.ftmstreadmill.data.ProgramRunLabel
 import com.example.ftmstreadmill.ui.common.BeltProfile
 import com.example.ftmstreadmill.ui.common.EmptyBelt
+import com.example.ftmstreadmill.ui.common.Entrance
 import com.example.ftmstreadmill.ui.common.SegmentedToggle
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import com.example.ftmstreadmill.workout.model.WorkoutPlan
 import kotlinx.coroutines.launch
 import androidx.compose.material.icons.outlined.Share
 import com.example.ftmstreadmill.data.export.ExportFormat
 import com.example.ftmstreadmill.ui.theme.Numerals
+import kotlin.math.abs
 import com.example.ftmstreadmill.ui.common.ProgressRing
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.material.icons.outlined.LocalFireDepartment
 import androidx.compose.material3.Surface
-import androidx.compose.foundation.Canvas
 import com.example.ftmstreadmill.ui.common.MetricValue
 import com.example.ftmstreadmill.ui.common.SettingsAction
 import com.example.ftmstreadmill.ui.common.Badge
@@ -78,6 +81,8 @@ import com.example.ftmstreadmill.ui.common.HealthConnectButton
 import com.example.ftmstreadmill.ui.common.Units
 import com.example.ftmstreadmill.ui.common.WorkoutFormat
 import com.example.ftmstreadmill.ui.common.distanceUnitLabel
+import com.example.ftmstreadmill.ui.common.rememberEntrance
+import com.example.ftmstreadmill.ui.common.sinkWhenPressed
 import com.example.ftmstreadmill.ui.run.SessionSegments
 import com.example.ftmstreadmill.ui.run.SessionStats
 import com.example.ftmstreadmill.ui.run.endReasonText
@@ -99,6 +104,7 @@ fun HistoryScreen(
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
     val locale = LocalConfiguration.current.locales[0]
     val monthFormat = remember(locale) { DateTimeFormatter.ofPattern("LLLL yyyy", locale) }
+    val entrance = rememberEntrance(ready = !state.loading)
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
@@ -116,8 +122,8 @@ fun HistoryScreen(
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 8.dp, bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                item(key = "week") { WeekCard(state) }
-                item(key = "trends") { TrendsCard(state) }
+                item(key = "week") { WeekCard(state, entrance) }
+                item(key = "trends") { TrendsCard(state, entrance) }
                 item(key = "records") { RecordsCard(state) }
                 state.months.forEach { (month, sessions) ->
                     item(key = "m$month") {
@@ -138,7 +144,7 @@ fun HistoryScreen(
 }
 
 @Composable
-private fun WeekCard(state: HistoryUiState) {
+private fun WeekCard(state: HistoryUiState, entrance: Entrance) {
     val week = state.thisWeek
     val goal = state.weeklyGoal
     val imperial = state.imperial
@@ -146,8 +152,14 @@ private fun WeekCard(state: HistoryUiState) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             val ringLabel = stringResource(R.string.week_goal_progress, week.sessions, goal)
             Box(Modifier.size(64.dp).semantics { contentDescription = ringLabel }, contentAlignment = Alignment.Center) {
-                ProgressRing(1f - (week.sessions.toFloat() / goal).coerceIn(0f, 1f), Modifier.fillMaxSize(), strokeWidth = 8f)
-                Text("${week.sessions}/$goal", style = Numerals.body)
+                ProgressRing(1f - (week.sessions.toFloat() / goal).coerceIn(0f, 1f), Modifier.fillMaxSize(), strokeWidth = 8f, drawn = { entrance.at(0f, SWEEP_MS) })
+                // A reached goal gets one small nudge as the ring closes.
+                val nudge = if (week.sessions < goal) Modifier else Modifier.graphicsLayer {
+                    val scale = 1f + 0.12f * (1f - abs(2f * entrance.at(NUDGE_DELAY_MS, NUDGE_MS) - 1f))
+                    scaleX = scale
+                    scaleY = scale
+                }
+                Text("${week.sessions}/$goal", style = Numerals.body, modifier = nudge)
             }
             Column(Modifier.weight(1f)) {
                 Text(stringResource(R.string.workouts_this_week), style = MaterialTheme.typography.titleMedium)
@@ -175,19 +187,19 @@ private fun WeekCard(state: HistoryUiState) {
     }
 }
 
+private const val SWEEP_MS = 400
+private const val NUDGE_DELAY_MS = 360f
+private const val NUDGE_MS = 180
+
 /** Bars per week or month, distance or time; the current period is the solid bar. */
 @Composable
-private fun TrendsCard(state: HistoryUiState) {
+private fun TrendsCard(state: HistoryUiState, entrance: Entrance) {
     var byTime by rememberSaveable { mutableStateOf(false) }
     var byMonth by rememberSaveable { mutableStateOf(false) }
     val imperial = state.imperial
     val periods = if (byMonth) state.monthTotals else state.weeks
     val values = periods.map { if (byTime) it.activeSec / 3600.0 else it.distanceMeters / if (imperial) 1609.344 else 1000.0 }
     val max = (values.maxOrNull() ?: 0.0).let { if (it <= 0.0) 1.0 else kotlin.math.ceil(it) }
-    // Quieter than the current period, but still about 3:1 against the card.
-    val bar = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f)
-    val current = MaterialTheme.colorScheme.onSurface
-    val grid = MaterialTheme.colorScheme.outlineVariant
     val labelFormat = remember(byMonth) { DateTimeFormatter.ofPattern(if (byMonth) "MMM" else "MMM d") }
     val unit = if (byTime) stringResource(R.string.hours) else distanceUnitLabel(imperial)
     val description = stringResource(
@@ -205,19 +217,12 @@ private fun TrendsCard(state: HistoryUiState) {
             Row {
                 Text("${WorkoutFormat.incline(max)} ${if (byTime) stringResource(R.string.unit_hr) else unit}", style = Numerals.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Canvas(Modifier.fillMaxWidth().height(120.dp).semantics { contentDescription = description }) {
-                val slot = size.width / values.size.coerceAtLeast(1)
-                drawLine(grid, androidx.compose.ui.geometry.Offset(0f, size.height), androidx.compose.ui.geometry.Offset(size.width, size.height))
-                values.forEachIndexed { i, v ->
-                    val h = (v / max * size.height).toFloat()
-                    drawRoundRect(
-                        if (i == values.lastIndex) current else bar,
-                        androidx.compose.ui.geometry.Offset(i * slot + slot * 0.18f, size.height - h),
-                        androidx.compose.ui.geometry.Size(slot * 0.64f, h),
-                        androidx.compose.ui.geometry.CornerRadius(3.dp.toPx()),
-                    )
-                }
-            }
+            TrendBars(
+                values.map { (it / max).toFloat() },
+                view = byTime to byMonth,
+                entrance = entrance,
+                modifier = Modifier.fillMaxWidth().height(120.dp).semantics { contentDescription = description },
+            )
             Row(Modifier.fillMaxWidth()) {
                 periods.forEachIndexed { i, period ->
                     val show = byMonth || i % 2 == 1 || i == periods.lastIndex
@@ -289,9 +294,11 @@ private fun RecordsCard(state: HistoryUiState) {
 private fun SessionRow(session: Session, imperial: Boolean, programRun: ProgramRunLabel?, onClick: () -> Unit) {
     // Program workouts are often named after the program ("Couch to 5k week 3"); say each part once.
     val namedAfterProgram = programRun != null && session.workoutName.startsWith(programRun.programName, ignoreCase = true)
+    val interactions = remember { MutableInteractionSource() }
     androidx.compose.material3.Card(
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
+        interactionSource = interactions,
+        modifier = Modifier.fillMaxWidth().sinkWhenPressed(interactions),
         colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {

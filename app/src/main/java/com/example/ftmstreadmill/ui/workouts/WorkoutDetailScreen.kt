@@ -66,6 +66,7 @@ import com.example.ftmstreadmill.ui.common.Units
 import androidx.compose.foundation.layout.heightIn
 import com.example.ftmstreadmill.data.ConnectionState
 import com.example.ftmstreadmill.ui.common.BeltProfile
+import com.example.ftmstreadmill.ui.common.rememberEntrance
 import com.example.ftmstreadmill.ui.common.segmentSummary
 import com.example.ftmstreadmill.ui.nav.Route
 import com.example.ftmstreadmill.ui.programs.AddToProgramSheet
@@ -96,6 +97,7 @@ fun WorkoutDetailScreen(
     val snackbar = remember { SnackbarHostState() }
     val resources = LocalResources.current
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val entrance = rememberEntrance(ready = !state.loading)
     val deletedText = stringResource(R.string.workout_deleted, state.workout?.name.orEmpty())
     var showBusy by remember { mutableStateOf(false) }
     var addingToProgram by remember { mutableStateOf(false) }
@@ -199,6 +201,7 @@ fun WorkoutDetailScreen(
                         plan,
                         Modifier.fillMaxWidth().height(140.dp),
                         description = stringResource(R.string.profile_chart_description),
+                        entrance = entrance,
                     )
                 }
                 item {
