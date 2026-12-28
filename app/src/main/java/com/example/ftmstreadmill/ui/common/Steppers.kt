@@ -87,7 +87,10 @@ fun ValueStepper(
         if (showLabel) {
             Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.fillMaxWidth().then(roll?.run { Modifier.watchingPresses() } ?: Modifier),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             RepeatButton(Icons.Default.Remove, "${stringResource(R.string.decrease)} $label", onDecrease, enabled, buttonSize)
             Box(
                 Modifier

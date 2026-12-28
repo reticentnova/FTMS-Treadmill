@@ -1,7 +1,10 @@
 package com.example.ftmstreadmill.ui.common
 
+import android.os.SystemClock
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -16,6 +19,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.drawText
 
@@ -33,17 +38,18 @@ internal class Roll {
     private var old: TextLayoutResult? = null
     private var current: TextLayoutResult? = null
 
+    private var changedAtMs: Long? = null
+    private var pressed = false
+    private var changedInPress = false
+
     fun onTextLayout(result: TextLayoutResult) {
         current = result
     }
 
-    /**
-     * Starts a roll to a new text, before it's laid out. One that's still rolling goes on from about where it is, but
-     * the text on its way out must be at least half in view, or fast changes would leave an empty space.
-     */
+    /** Starts a roll to a new text, before it's laid out. */
     fun start(up: Boolean) {
         direction = if (up) 1f else -1f
-        offset = direction + offset.coerceIn(-0.5f, 0.5f)
+        offset = direction
         old = current
         rolls++
     }
@@ -52,6 +58,39 @@ internal class Roll {
     fun stop() {
         offset = 0f
         rolls++
+    }
+
+    /**
+     * The number changed, at [nowMs]. It rolls, unless changes come faster than a roll takes or a held button is
+     * repeating: then nobody could read it, so each new number is in place at once.
+     */
+    fun change(up: Boolean, nowMs: Long) {
+        val quick = changedAtMs?.let { nowMs - it < ROLL_MS } ?: false
+        val repeating = pressed && changedInPress
+        changedAtMs = nowMs
+        changedInPress = true
+        if (quick || repeating) stop() else start(up)
+    }
+
+    fun onPress() {
+        pressed = true
+        changedInPress = false
+    }
+
+    fun onRelease() {
+        pressed = false
+    }
+
+    /** Goes around the buttons that change the number, to know when one is held. It leaves every touch to them. */
+    fun Modifier.watchingPresses(): Modifier = pointerInput(this@Roll) {
+        awaitEachGesture {
+            awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            onPress()
+            do {
+                val event = awaitPointerEvent()
+            } while (event.changes.any { it.pressed })
+            onRelease()
+        }
     }
 
     suspend fun play() {
@@ -69,18 +108,18 @@ internal class Roll {
     }
 }
 
-/** Rolls up when [amount] goes up and down when it goes down. */
+/** Rolls up when [amount] goes up and down when it goes down, as [Roll.change] allows. */
 @Composable
 internal fun rememberRoll(amount: Double): Roll {
     val roll = remember { Roll() }
     val animationsOn = rememberAnimationsOn()
     val last = remember { doubleArrayOf(amount) }
     SideEffect {
-        if (amount != last[0] && animationsOn) roll.start(up = amount > last[0])
+        if (amount != last[0] && animationsOn) roll.change(up = amount > last[0], SystemClock.uptimeMillis())
         last[0] = amount
     }
     LaunchedEffect(amount) { if (roll.offset != 0f) roll.play() }
     return roll
 }
 
-private const val ROLL_MS = 160
+internal const val ROLL_MS = 160

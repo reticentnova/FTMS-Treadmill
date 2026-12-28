@@ -15,14 +15,39 @@ class RollTest {
     }
 
     @Test
-    fun aChangeHalfwayGoesOnFromWhereTheNumberIs() {
+    fun separateTapsEachRoll() {
         val roll = Roll()
-        roll.start(up = true)
-        // The first number hasn't moved yet, but half of it must show on its way out.
-        roll.start(up = true)
-        assertEquals(1.5f, roll.offset, 0f)
-        roll.start(up = false)
-        assertEquals(-0.5f, roll.offset, 0f)
+        roll.change(up = true, nowMs = 0)
+        assertEquals(1f, roll.offset, 0f)
+        roll.change(up = false, nowMs = ROLL_MS.toLong())
+        assertEquals(-1f, roll.offset, 0f)
+    }
+
+    @Test
+    fun aHeldButtonRollsOnlyItsFirstNumber() {
+        val roll = Roll()
+        roll.onPress()
+        roll.change(up = true, nowMs = 0)
+        assertEquals(1f, roll.offset, 0f)
+        // The button waits a moment before it repeats, longer than a roll takes.
+        for (time in 450L..1800L step 90) {
+            roll.change(up = true, nowMs = time)
+            assertEquals(0f, roll.offset, 0f)
+        }
+        roll.onRelease()
+        roll.onPress()
+        roll.change(up = true, nowMs = 2500)
+        assertEquals(1f, roll.offset, 0f)
+    }
+
+    @Test
+    fun quickTapsShowEveryNumberAtOnceAfterTheFirst() {
+        val roll = Roll()
+        roll.change(up = true, nowMs = 1000)
+        for (time in 1090L..2000L step 90) {
+            roll.change(up = true, nowMs = time)
+            assertEquals(0f, roll.offset, 0f)
+        }
     }
 
     @Test
