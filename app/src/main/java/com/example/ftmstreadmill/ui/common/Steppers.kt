@@ -40,6 +40,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -151,7 +152,6 @@ fun RepeatButton(
                 role = Role.Button
                 if (enabled) onClick { current(); true }
             }
-            .indication(interactions, ripple())
             .pointerInput(enabled) {
                 if (!enabled) return@pointerInput
                 coroutineScope {
@@ -172,7 +172,10 @@ fun RepeatButton(
                         interactions.tryEmit(if (up != null) PressInteraction.Release(press) else PressInteraction.Cancel(press))
                     }
                 }
-            },
+            }
+            // After the touches, so that only the highlight is round and not the area to press.
+            .clip(CircleShape)
+            .indication(interactions, ripple()),
     ) {
         Box(contentAlignment = Alignment.Center) {
             Icon(icon, contentDescription = null, tint = LocalContentColor.current)
