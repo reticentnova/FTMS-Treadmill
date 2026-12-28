@@ -202,7 +202,7 @@ Workouts and programs are saved as plain JSON files, so you can back them up, sh
 
 - **Export one workout** from its **⋮** menu, or **Export all workouts** from the **⋮** menu on the Workouts tab.
 - **Export a program** from the **⋮** menu on the Programs tab. The file holds the plan, not your progress, and leaves out weeks you repeated.
-- **Import** with the import icon on the Workouts tab, or by opening or sharing a `.json` workout or program file with FTMS Treadmill from your file manager, browser or messaging app. An imported program starts paused; choose **Make active** in its **⋮** menu to begin.
+- **Import** from the **⋮** menu on the Workouts tab, or by opening or sharing a `.json` workout or program file with FTMS Treadmill from your file manager, browser or messaging app. An imported program starts paused; choose **Make active** in its **⋮** menu to begin.
 
 ### Workout file format
 
