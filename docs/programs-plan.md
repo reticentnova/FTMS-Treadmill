@@ -233,7 +233,7 @@ the renumbering in the pure `workout/ProgramEdit.kt` (tested in `ProgramEditTest
   - The run name and length, its description and profile.
   - A week strip in locale order showing done, planned, missed and rest days, with today outlined.
   - **Start** and **Not today**. Not today opens move chips for today plus the next three days, and moving shifts
-    the runs after it. When the next run isn't until a later day, the button reads **Run it today**.
+    the runs after it. When the next run isn't until a later day, the button reads **Move to today**.
   - Start reconnects to the last treadmill if needed, as `WorkoutDetailViewModel.connect` does, and refuses
     while another workout is running.
   - When the program is finished, the card shows the finish once and then goes away.

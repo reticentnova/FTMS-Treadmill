@@ -2,6 +2,7 @@ package com.example.ftmstreadmill.ui.common
 
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -17,6 +18,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.example.ftmstreadmill.ui.theme.Ftms
 import com.example.ftmstreadmill.ui.theme.FtmsColors
+import com.example.ftmstreadmill.workout.model.PlannedSegment
+import com.example.ftmstreadmill.workout.model.SegmentKind
 import com.example.ftmstreadmill.workout.model.WorkoutPlan
 
 /**
@@ -59,6 +62,27 @@ fun BeltProfile(
         if (done != null) drawPlayhead(done, marker)
     }
 }
+
+/** A gray belt for empty screens: the shape a workout will have, before there is one. Decorative, so not read aloud. */
+@Composable
+fun EmptyBelt(modifier: Modifier = Modifier) {
+    BeltProfile(EmptyBeltPlan, modifier.size(width = 240.dp, height = 72.dp), tint = MaterialTheme.colorScheme.outlineVariant)
+}
+
+private val EmptyBeltPlan = WorkoutPlan(
+    listOf(
+        emptyBlock(240, 4.0, 0.0),
+        emptyBlock(120, 6.0, 3.0),
+        emptyBlock(120, 8.0, 6.0),
+        emptyBlock(150, 10.0, 10.0),
+        emptyBlock(120, 8.0, 6.0),
+        emptyBlock(120, 6.0, 3.0),
+        emptyBlock(240, 4.0, 0.0),
+    ),
+)
+
+private fun emptyBlock(seconds: Int, speedKmh: Double, inclinePercent: Double) =
+    PlannedSegment(SegmentKind.INTERVAL, name = null, seconds, speedKmh, inclinePercent)
 
 /** One segment of the belt: its length in seconds, speed and incline. */
 internal data class Block(val seconds: Float, val speedKmh: Double, val inclinePercent: Double)

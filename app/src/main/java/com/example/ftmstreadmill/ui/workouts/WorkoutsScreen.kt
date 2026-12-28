@@ -20,7 +20,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.FileOpen
-import androidx.compose.material.icons.outlined.FitnessCenter
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -59,6 +58,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.ftmstreadmill.R
+import com.example.ftmstreadmill.ui.common.EmptyBelt
 import com.example.ftmstreadmill.ui.common.SegmentedToggle
 import com.example.ftmstreadmill.data.SavedWorkout
 import androidx.compose.ui.semantics.contentDescription
@@ -182,7 +182,8 @@ fun WorkoutsScreen(
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
             SearchField(state.query, viewModel::setQuery, Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp))
-            Row(Modifier.padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            // Without Sort, the toggle ends where the cards do.
+            Row(Modifier.padding(start = 16.dp, end = if (state.showPresets) 16.dp else 8.dp, top = 8.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             SegmentedToggle(
                 listOf(false to stringResource(R.string.my_workouts_count, state.saved.size), true to stringResource(R.string.presets)),
                 state.showPresets,
@@ -368,13 +369,8 @@ private fun EmptyWorkouts(onCreate: () -> Unit, onBrowsePresets: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Icon(
-            Icons.Outlined.FitnessCenter,
-            contentDescription = null,
-            modifier = Modifier.size(64.dp),
-            tint = MaterialTheme.colorScheme.primary,
-        )
-        Spacer(Modifier.height(16.dp))
+        EmptyBelt()
+        Spacer(Modifier.height(24.dp))
         Text(stringResource(R.string.empty_workouts_title), style = MaterialTheme.typography.titleLarge)
         Spacer(Modifier.height(8.dp))
         Text(
@@ -453,7 +449,7 @@ private fun RecentRow(recent: List<SavedWorkout>, onOpen: (Long) -> Unit) {
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        BeltProfile(plan, Modifier.fillMaxWidth().padding(top = 8.dp).height(30.dp))
+                        BeltProfile(plan, Modifier.fillMaxWidth().padding(top = 8.dp).height(32.dp))
                     }
                 }
             }

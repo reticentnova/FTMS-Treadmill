@@ -128,7 +128,9 @@
     <string name="record_fastest_km">Fastest 1 km</string>
     <string name="record_fastest_5km">Fastest 5 km</string>
     <string name="week_goal_progress">%1$d of %2$d workouts</string>
-    <string name="week_totals">%1$s and %2$s %3$s</string>
+    <string name="week_totals">%1$s, %2$s %3$s</string>
+    <string name="workouts_this_week">Workouts this week</string>
+    <string name="unit_hr">hr</string>
     <string name="streak_weeks">%1$d-week streak</string>
     <string name="per_week">%1$s per week</string>
     <string name="per_month">%1$s per month</string>

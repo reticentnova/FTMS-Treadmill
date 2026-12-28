@@ -13,3 +13,7 @@
 .externalNativeBuild
 .cxx
 local.properties
+
+# Local before-and-after video
+/unslop-story/
+/unslop-story*.mp4

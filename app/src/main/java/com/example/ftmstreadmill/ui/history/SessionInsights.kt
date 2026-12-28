@@ -140,7 +140,7 @@ fun SplitsTable(session: Session, imperial: Boolean, modifier: Modifier = Modifi
                         if (partial) " (" + "%.2f".format(LocalConfiguration.current.locales[0], split.meters / length) + ")" else "",
                     modifier = Modifier.weight(1f),
                 )
-                Text(Units.formatDuration(split.seconds.roundToInt()), style = Numerals.body, modifier = Modifier.padding(end = 18.dp))
+                Text(Units.formatDuration(split.seconds.roundToInt()), style = Numerals.body, modifier = Modifier.padding(end = 16.dp))
                 val kmh = split.meters / split.seconds * 3.6
                 Text(
                     "${Units.formatSpeed(kmh, imperial)} ${speedUnitLabel(imperial)}",

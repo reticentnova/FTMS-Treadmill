@@ -20,7 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Bluetooth
-import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Repeat
@@ -119,7 +119,7 @@ fun WorkoutDetailScreen(
                         if (state.isPreset) {
                             TextButton(onClick = { state.presetId?.let(onCustomize) }) { Text(stringResource(R.string.customize)) }
                         } else {
-                            IconButton(onClick = { state.savedId?.let(onEdit) }) { Icon(Icons.Default.Edit, stringResource(R.string.edit)) }
+                            IconButton(onClick = { state.savedId?.let(onEdit) }) { Icon(Icons.Outlined.Edit, stringResource(R.string.edit)) }
                         }
                         var menu by remember { mutableStateOf(false) }
                         Box {
@@ -254,7 +254,7 @@ private fun StartPanel(
     onOpenRunning: () -> Unit,
     onConnect: () -> Unit,
 ) {
-    Surface(tonalElevation = 3.dp, shadowElevation = 3.dp) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
         Column(
             Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),

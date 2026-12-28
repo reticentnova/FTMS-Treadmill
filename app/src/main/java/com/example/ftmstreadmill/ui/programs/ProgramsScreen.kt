@@ -140,6 +140,7 @@ fun ProgramsScreen(
             TopAppBar(
                 title = { ProgramSwitcher(state, onSelect = viewModel::select, onStartPreset = { viewModel.startPreset(it) }, onNewProgram = onNewProgram) },
                 actions = {
+                    SettingsAction(onOpenSettings)
                     if (program != null) {
                         ProgramMenu(
                             program = program,
@@ -150,7 +151,6 @@ fun ProgramsScreen(
                             onDelete = { viewModel.delete(program.id, res.getString(R.string.program_deleted, program.name)) },
                         )
                     }
-                    SettingsAction(onOpenSettings)
                 },
                 scrollBehavior = scrollBehavior,
             )

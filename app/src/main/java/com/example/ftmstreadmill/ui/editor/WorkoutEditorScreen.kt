@@ -33,7 +33,7 @@ import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
@@ -457,7 +457,7 @@ private fun ItemActions(onDuplicate: () -> Unit, onDelete: () -> Unit, extra: @C
             Text(stringResource(R.string.duplicate), modifier = Modifier.padding(start = 6.dp))
         }
         TextButton(onClick = onDelete) {
-            Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
+            Icon(Icons.Outlined.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
             Text(stringResource(R.string.delete), modifier = Modifier.padding(start = 6.dp))
         }
     }
@@ -480,7 +480,7 @@ private fun SwipeToDelete(onDelete: () -> Unit, content: @Composable () -> Unit)
                     .padding(horizontal = 24.dp),
                 contentAlignment = Alignment.CenterEnd,
             ) {
-                Icon(Icons.Default.Delete, stringResource(R.string.delete), tint = MaterialTheme.colorScheme.onErrorContainer)
+                Icon(Icons.Outlined.Delete, stringResource(R.string.delete), tint = MaterialTheme.colorScheme.onErrorContainer)
             }
         },
     ) { content() }
@@ -658,7 +658,7 @@ private fun RepeatCard(
                     Text(stringResource(R.string.add_to_block), modifier = Modifier.padding(start = 6.dp))
                 }
                 TextButton(onClick = { viewModel.remove(repeat.key) }) {
-                    Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Outlined.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
                     Text(stringResource(R.string.delete_block), modifier = Modifier.padding(start = 6.dp))
                 }
             }

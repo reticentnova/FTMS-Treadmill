@@ -159,7 +159,7 @@
     <string name="today_run_line">%1$s, %2$s</string>
     <string name="today_start">Start</string>
     <string name="today_not_today">Not today</string>
-    <string name="today_run_early">Run it today</string>
+    <string name="today_run_early">Move to today</string>
     <string name="today_move_title">Move %1$s</string>
     <string name="today_move_body">The runs after it move too, keeping a rest day between each.</string>
     <string name="today_strip">This week</string>

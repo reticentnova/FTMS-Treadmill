@@ -219,6 +219,8 @@ fun ControlScreen(
                 } else {
                     ConnectionCard(
                         state = state,
+                        // The Today card's Start also connects, so it stays the one main button.
+                        prominent = !today.visible || today.finished != null,
                         onConnect = {
                             askNotificationsOnce()
                             if (state.settings.lastDevice != null) viewModel.reconnectLast() else showPicker = true
@@ -414,6 +416,7 @@ private fun StatusRow(
 @Composable
 private fun ConnectionCard(
     state: ControlUiState,
+    prominent: Boolean,
     onConnect: () -> Unit,
     onChooseDevice: () -> Unit,
     onCancel: () -> Unit,
@@ -451,8 +454,11 @@ private fun ConnectionCard(
                     }
                     busy -> OutlinedButton(onClick = onCancel, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.cancel)) }
                     else -> {
-                        Button(onClick = onConnect, modifier = Modifier.weight(1f)) {
-                            Text(stringResource(if (connection is ConnectionState.Failed) R.string.retry else R.string.connect))
+                        val label = stringResource(if (connection is ConnectionState.Failed) R.string.retry else R.string.connect)
+                        if (prominent) {
+                            Button(onClick = onConnect, modifier = Modifier.weight(1f)) { Text(label) }
+                        } else {
+                            FilledTonalButton(onClick = onConnect, modifier = Modifier.weight(1f)) { Text(label) }
                         }
                         OutlinedButton(onClick = onChooseDevice, modifier = Modifier.weight(1f)) {
                             Text(stringResource(if (lastName != null) R.string.choose_another else R.string.choose_device), maxLines = 1)
@@ -490,7 +496,7 @@ private fun NotificationCard(onAllow: () -> Unit, onNotNow: () -> Unit) {
 @Composable
 private fun androidx.compose.foundation.layout.ColumnScope.DisconnectedContent(imperial: Boolean, onBrowseWorkouts: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(top = 16.dp)) {
-        Readout(stringResource(R.string.metric_speed), "–.–", speedUnitLabel(imperial), Ftms.colors.speed.copy(alpha = 0.5f), Modifier.weight(1f))
+        Readout(stringResource(R.string.metric_speed), "–", speedUnitLabel(imperial), Ftms.colors.speed.copy(alpha = 0.5f), Modifier.weight(1f))
         Readout(stringResource(R.string.metric_incline), "–", stringResource(R.string.unit_percent), Ftms.colors.incline.copy(alpha = 0.5f), Modifier.weight(1f))
     }
     Text(

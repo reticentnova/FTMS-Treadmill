@@ -60,6 +60,9 @@ fun rememberColorScheme(colors: ThemeColors?, dark: Boolean): ColorScheme {
 /**
  * Deck: the dark rubber of the belt, raised deck surfaces and chalk-white text. Primary and tertiary are chalk (or
  * belt in light mode) so the speed, incline and stop colors stay the only hues on screen, whichever palette is on.
+ *
+ * Material picks text colors by matching the background color, checking surfaceVariant before the surface containers.
+ * So surfaceVariant must not share a color with a container that cards use, or their text turns secondary gray.
  */
 fun deckColorScheme(dark: Boolean): ColorScheme = if (dark) {
     darkColorScheme(
@@ -71,7 +74,7 @@ fun deckColorScheme(dark: Boolean): ColorScheme = if (dark) {
         tertiaryContainer = Color(0xFF3D444C), onTertiaryContainer = Color(0xFFEEF0F2),
         background = Color(0xFF1C2024), onBackground = Color(0xFFEEF0F2),
         surface = Color(0xFF1C2024), onSurface = Color(0xFFEEF0F2),
-        surfaceVariant = Color(0xFF2A2F35), onSurfaceVariant = Color(0xFFA4ACB5),
+        surfaceVariant = Color(0xFF353B42), onSurfaceVariant = Color(0xFFA4ACB5),
         surfaceContainerLowest = Color(0xFF16191C), surfaceContainerLow = Color(0xFF22262B),
         surfaceContainer = Color(0xFF2A2F35), surfaceContainerHigh = Color(0xFF30363C),
         surfaceContainerHighest = Color(0xFF353B42),
@@ -92,7 +95,7 @@ fun deckColorScheme(dark: Boolean): ColorScheme = if (dark) {
         tertiaryContainer = Color(0xFFD5DADF), onTertiaryContainer = Color(0xFF1C2024),
         background = Color(0xFFECEEF0), onBackground = Color(0xFF1C2024),
         surface = Color(0xFFECEEF0), onSurface = Color(0xFF1C2024),
-        surfaceVariant = Color(0xFFFFFFFF), onSurfaceVariant = Color(0xFF525A64),
+        surfaceVariant = Color(0xFFE0E4E8), onSurfaceVariant = Color(0xFF525A64),
         surfaceContainerLowest = Color(0xFFFFFFFF), surfaceContainerLow = Color(0xFFF5F6F7),
         surfaceContainer = Color(0xFFFFFFFF), surfaceContainerHigh = Color(0xFFF0F2F4),
         surfaceContainerHighest = Color(0xFFE0E4E8),

@@ -145,7 +145,6 @@
     <string name="skipped">Skipped</string>
     <string name="completed">Completed</string>
     <string name="ended_early">Ended early</string>
-    <string name="this_week">This week</string>
     <string name="workouts_label">Workouts</string>
     <string name="empty_history_title">No workouts yet</string>
     <string name="empty_history_body">Completed workouts appear here with time, distance and how each interval went.</string>
@@ -219,7 +218,7 @@
     <string name="cue_halfway">Halfway there.</string>
     <string name="cue_paused">Workout paused.</string>
     <string name="cue_resumed">Resuming.</string>
-    <string name="cue_complete">Workout complete. Great job!</string>
+    <string name="cue_complete">Workout complete.</string>
     <string name="cue_ended">Workout ended.</string>
     <plurals name="cue_minutes">
         <item quantity="one">%1$d minute</item>

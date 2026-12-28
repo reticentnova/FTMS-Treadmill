@@ -196,11 +196,11 @@ private fun WeekStrip(days: List<StripDay>, modifier: Modifier = Modifier) {
                     fontWeight = if (day.isToday) FontWeight.SemiBold else FontWeight.Normal,
                 )
                 val ring = if (day.isToday) Modifier.border(2.dp, MaterialTheme.colorScheme.onSurface, CircleShape).padding(4.dp) else Modifier.padding(4.dp)
-                Box(ring.size(30.dp), contentAlignment = Alignment.Center) {
+                Box(ring.size(32.dp), contentAlignment = Alignment.Center) {
                     when (day.mark) {
-                        StripMark.DONE -> DoneBadge(size = 22)
-                        StripMark.PLANNED -> Box(Modifier.size(22.dp).border(2.dp, Ftms.colors.speed, CircleShape))
-                        StripMark.MISSED -> Box(Modifier.size(22.dp).border(2.dp, MaterialTheme.colorScheme.outline, CircleShape))
+                        StripMark.DONE -> DoneBadge(size = 24)
+                        StripMark.PLANNED -> Box(Modifier.size(24.dp).border(2.dp, Ftms.colors.speed, CircleShape))
+                        StripMark.MISSED -> Box(Modifier.size(24.dp).border(2.dp, MaterialTheme.colorScheme.outline, CircleShape))
                         StripMark.REST -> Text("–", color = MaterialTheme.colorScheme.outline, textAlign = TextAlign.Center)
                     }
                 }
