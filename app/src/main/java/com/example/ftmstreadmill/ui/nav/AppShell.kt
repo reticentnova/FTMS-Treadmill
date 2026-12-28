@@ -113,6 +113,7 @@ fun AppShell(appViewModel: AppViewModel) {
     LaunchedEffect(appViewModel) {
         appViewModel.imports.collect { result ->
             if (result is ImportResult.Imported) navigator.selectTab(Route.Workouts)
+            if (result is ImportResult.ImportedProgram) navigator.selectTab(Route.Programs)
             snackbar.showImport(result, res, onRestore = appViewModel::restore)
         }
     }
@@ -166,6 +167,7 @@ fun AppShell(appViewModel: AppViewModel) {
                                     onEdit = { navigator.push(Route.Editor(workoutId = it)) },
                                     onOpenSettings = { navigator.push(Route.Settings) },
                                     onNewProgram = { workoutId, presetId -> navigator.push(Route.ProgramBuilder(workoutId = workoutId, presetId = presetId)) },
+                                    onImportedProgram = appViewModel::showImport,
                                 )
                             }
                             entry<Route.WorkoutDetail>(metadata = ListDetailSceneStrategy.detailPane()) { key ->

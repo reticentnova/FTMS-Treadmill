@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.ftmstreadmill.data.PresetWorkout
 import com.example.ftmstreadmill.data.SavedWorkout
 import com.example.ftmstreadmill.data.BackupManager
+import com.example.ftmstreadmill.data.ProgramRepository
 import com.example.ftmstreadmill.data.SettingsRepository
 import com.example.ftmstreadmill.data.WorkoutRepository
 import com.example.ftmstreadmill.ui.nav.ImportResult
@@ -53,11 +54,23 @@ sealed interface WorkoutsMessage {
 }
 
 /** A pending export: the JSON to write once the user has picked a file. */
-data class PendingExport(val fileName: String, val json: String)
+data class PendingExport(val fileName: String, val json: String) {
+    /** Returns false when the file can't be written. */
+    suspend fun writeTo(context: Context, uri: Uri): Boolean = try {
+        withContext(Dispatchers.IO) {
+            context.contentResolver.openOutputStream(uri, "wt")?.bufferedWriter()?.use { it.write(json) }
+        } != null
+    } catch (e: IOException) {
+        false
+    } catch (e: SecurityException) {
+        false
+    }
+}
 
 @HiltViewModel
 class WorkoutsViewModel @Inject constructor(
     private val repository: WorkoutRepository,
+    private val programs: ProgramRepository,
     private val backup: BackupManager,
     settings: SettingsRepository,
     @ApplicationContext private val context: Context,
@@ -134,7 +147,7 @@ class WorkoutsViewModel @Inject constructor(
 
     fun import(uri: Uri) {
         viewModelScope.launch {
-            val result = importFrom(context, repository, uri)
+            val result = importFrom(context, repository, programs, uri)
             if (result is ImportResult.Imported) showPresets.value = false
             _messages.send(WorkoutsMessage.Imported(result))
         }
@@ -164,21 +177,12 @@ class WorkoutsViewModel @Inject constructor(
         pendingExport = null
         if (uri == null) return
         viewModelScope.launch {
-            val ok = try {
-                withContext(Dispatchers.IO) {
-                    context.contentResolver.openOutputStream(uri, "wt")?.bufferedWriter()?.use { it.write(export.json) }
-                } != null
-            } catch (e: IOException) {
-                false
-            } catch (e: SecurityException) {
-                false
-            }
-            _messages.send(if (ok) WorkoutsMessage.Exported else WorkoutsMessage.ExportFailed)
+            _messages.send(if (export.writeTo(context, uri)) WorkoutsMessage.Exported else WorkoutsMessage.ExportFailed)
         }
     }
 
     companion object {
-        fun fileName(name: String): String =
-            name.replace(Regex("[^A-Za-z0-9 _()-]"), "").trim().replace(' ', '_').ifEmpty { "workout" } + ".json"
+        fun fileName(name: String, fallback: String = "workout"): String =
+            name.replace(Regex("[^A-Za-z0-9 _()-]"), "").trim().replace(' ', '_').ifEmpty { fallback } + ".json"
     }
 }
