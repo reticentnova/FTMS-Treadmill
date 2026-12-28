@@ -29,8 +29,8 @@ internal const val SPLASH_MS = 160
 internal val LocalScreenOpening = staticCompositionLocalOf { true }
 
 /**
- * A screen's belts growing up from their baseline, left to right, once when the screen opens. All belts on the screen
- * share one, so they finish at the same moment, and a belt that scrolls into view later is already grown.
+ * A screen's belts and charts growing in once when the screen opens. Everything on the screen shares one, so it starts
+ * together and reads as one movement, and what scrolls into view later is already grown.
  */
 @Stable
 class Entrance internal constructor(grown: Boolean) {
@@ -40,8 +40,11 @@ class Entrance internal constructor(grown: Boolean) {
     internal var played = grown
         private set
 
-    /** How grown block [index] of a belt with [count] blocks is, 0 to 1. Read it only while drawing. */
-    fun block(index: Int, count: Int): Float = moved(clock.value, delayInTurn(index, count, BLOCK_MS, BELT_MS), BLOCK_MS)
+    /** How far along something is, 0 to 1, if it waits [delayMs] and then moves for [durationMs]. Read it only while drawing. */
+    fun at(delayMs: Float, durationMs: Int): Float = moved(clock.value, delayMs, durationMs)
+
+    /** How grown block [index] of a belt with [count] blocks is, 0 to 1. */
+    fun block(index: Int, count: Int): Float = at(delayInTurn(index, count, BLOCK_MS, BELT_MS), BLOCK_MS)
 
     internal suspend fun play(delayMs: Int) {
         if (played) return

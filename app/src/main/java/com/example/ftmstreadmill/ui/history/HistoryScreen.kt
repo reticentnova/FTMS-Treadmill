@@ -55,6 +55,7 @@ import com.example.ftmstreadmill.R
 import com.example.ftmstreadmill.data.ProgramRunLabel
 import com.example.ftmstreadmill.ui.common.BeltProfile
 import com.example.ftmstreadmill.ui.common.EmptyBelt
+import com.example.ftmstreadmill.ui.common.Entrance
 import com.example.ftmstreadmill.ui.common.SegmentedToggle
 import androidx.compose.foundation.clickable
 import com.example.ftmstreadmill.workout.model.WorkoutPlan
@@ -70,7 +71,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.material.icons.outlined.LocalFireDepartment
 import androidx.compose.material3.Surface
-import androidx.compose.foundation.Canvas
 import com.example.ftmstreadmill.ui.common.MetricValue
 import com.example.ftmstreadmill.ui.common.SettingsAction
 import com.example.ftmstreadmill.ui.common.Badge
@@ -78,6 +78,7 @@ import com.example.ftmstreadmill.ui.common.HealthConnectButton
 import com.example.ftmstreadmill.ui.common.Units
 import com.example.ftmstreadmill.ui.common.WorkoutFormat
 import com.example.ftmstreadmill.ui.common.distanceUnitLabel
+import com.example.ftmstreadmill.ui.common.rememberEntrance
 import com.example.ftmstreadmill.ui.run.SessionSegments
 import com.example.ftmstreadmill.ui.run.SessionStats
 import com.example.ftmstreadmill.ui.run.endReasonText
@@ -99,6 +100,7 @@ fun HistoryScreen(
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
     val locale = LocalConfiguration.current.locales[0]
     val monthFormat = remember(locale) { DateTimeFormatter.ofPattern("LLLL yyyy", locale) }
+    val entrance = rememberEntrance(ready = !state.loading)
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
@@ -117,7 +119,7 @@ fun HistoryScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 item(key = "week") { WeekCard(state) }
-                item(key = "trends") { TrendsCard(state) }
+                item(key = "trends") { TrendsCard(state, entrance) }
                 item(key = "records") { RecordsCard(state) }
                 state.months.forEach { (month, sessions) ->
                     item(key = "m$month") {
@@ -177,17 +179,13 @@ private fun WeekCard(state: HistoryUiState) {
 
 /** Bars per week or month, distance or time; the current period is the solid bar. */
 @Composable
-private fun TrendsCard(state: HistoryUiState) {
+private fun TrendsCard(state: HistoryUiState, entrance: Entrance) {
     var byTime by rememberSaveable { mutableStateOf(false) }
     var byMonth by rememberSaveable { mutableStateOf(false) }
     val imperial = state.imperial
     val periods = if (byMonth) state.monthTotals else state.weeks
     val values = periods.map { if (byTime) it.activeSec / 3600.0 else it.distanceMeters / if (imperial) 1609.344 else 1000.0 }
     val max = (values.maxOrNull() ?: 0.0).let { if (it <= 0.0) 1.0 else kotlin.math.ceil(it) }
-    // Quieter than the current period, but still about 3:1 against the card.
-    val bar = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f)
-    val current = MaterialTheme.colorScheme.onSurface
-    val grid = MaterialTheme.colorScheme.outlineVariant
     val labelFormat = remember(byMonth) { DateTimeFormatter.ofPattern(if (byMonth) "MMM" else "MMM d") }
     val unit = if (byTime) stringResource(R.string.hours) else distanceUnitLabel(imperial)
     val description = stringResource(
@@ -205,19 +203,12 @@ private fun TrendsCard(state: HistoryUiState) {
             Row {
                 Text("${WorkoutFormat.incline(max)} ${if (byTime) stringResource(R.string.unit_hr) else unit}", style = Numerals.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Canvas(Modifier.fillMaxWidth().height(120.dp).semantics { contentDescription = description }) {
-                val slot = size.width / values.size.coerceAtLeast(1)
-                drawLine(grid, androidx.compose.ui.geometry.Offset(0f, size.height), androidx.compose.ui.geometry.Offset(size.width, size.height))
-                values.forEachIndexed { i, v ->
-                    val h = (v / max * size.height).toFloat()
-                    drawRoundRect(
-                        if (i == values.lastIndex) current else bar,
-                        androidx.compose.ui.geometry.Offset(i * slot + slot * 0.18f, size.height - h),
-                        androidx.compose.ui.geometry.Size(slot * 0.64f, h),
-                        androidx.compose.ui.geometry.CornerRadius(3.dp.toPx()),
-                    )
-                }
-            }
+            TrendBars(
+                values.map { (it / max).toFloat() },
+                view = byTime to byMonth,
+                entrance = entrance,
+                modifier = Modifier.fillMaxWidth().height(120.dp).semantics { contentDescription = description },
+            )
             Row(Modifier.fillMaxWidth()) {
                 periods.forEachIndexed { i, period ->
                     val show = byMonth || i % 2 == 1 || i == periods.lastIndex
