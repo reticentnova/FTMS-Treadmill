@@ -67,6 +67,8 @@ import com.example.ftmstreadmill.ui.common.EmptyBelt
 import com.example.ftmstreadmill.ui.common.Entrance
 import com.example.ftmstreadmill.ui.common.SegmentedToggle
 import com.example.ftmstreadmill.ui.common.Settle
+import com.example.ftmstreadmill.ui.common.rememberAnimationsOn
+import com.example.ftmstreadmill.ui.common.rememberEntrance
 import com.example.ftmstreadmill.ui.common.sinkWhenPressed
 import com.example.ftmstreadmill.data.SavedWorkout
 import androidx.compose.ui.semantics.contentDescription
@@ -81,8 +83,6 @@ import com.example.ftmstreadmill.ui.common.BeltProfile
 import com.example.ftmstreadmill.ui.common.Units
 import com.example.ftmstreadmill.ui.common.WorkoutFormat
 import com.example.ftmstreadmill.ui.common.distanceUnitLabel
-import com.example.ftmstreadmill.ui.common.rememberAnimationsOn
-import com.example.ftmstreadmill.ui.common.rememberEntrance
 import com.example.ftmstreadmill.ui.nav.showImport
 import com.example.ftmstreadmill.workout.io.WorkoutJson
 import com.example.ftmstreadmill.workout.model.Workout
