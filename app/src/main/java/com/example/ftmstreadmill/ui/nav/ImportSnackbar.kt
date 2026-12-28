@@ -4,6 +4,7 @@ import android.content.res.Resources
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import com.example.ftmstreadmill.R
+import com.example.ftmstreadmill.data.RestoreResult
 
 /** Says what opening a file did. A backup isn't restored until the user asks, through [onRestore] with its text. */
 suspend fun SnackbarHostState.showImport(result: ImportResult, res: Resources, onRestore: (String) -> Unit) {
@@ -14,6 +15,24 @@ suspend fun SnackbarHostState.showImport(result: ImportResult, res: Resources, o
             val answer = showSnackbar(res.getString(R.string.backup_opened), res.getString(R.string.restore), withDismissAction = true)
             if (answer == SnackbarResult.ActionPerformed) onRestore(result.text)
         }
-        is ImportResult.Restored -> showSnackbar(res.getString(R.string.restored, result.workouts, result.sessions))
+        is ImportResult.Restored -> showSnackbar(result.added.message(res))
     }
 }
+
+/** "Restored 1 workout and 3 history entries": names only what was added. */
+fun RestoreResult.message(res: Resources): String {
+    val parts = addedCounts().map { (text, count) -> res.getQuantityString(text, count, count) }
+    return when (parts.size) {
+        0 -> res.getString(R.string.restored_nothing)
+        1 -> res.getString(R.string.restored_one, parts[0])
+        2 -> res.getString(R.string.restored_two, parts[0], parts[1])
+        else -> res.getString(R.string.restored_three, parts[0], parts[1], parts[2])
+    }
+}
+
+/** The plural text and count of each kind that was added, in the order they're named. */
+internal fun RestoreResult.addedCounts(): List<Pair<Int, Int>> = listOf(
+    R.plurals.restored_workouts to workouts,
+    R.plurals.restored_sessions to sessions,
+    R.plurals.restored_programs to programs,
+).filter { (_, count) -> count > 0 }
