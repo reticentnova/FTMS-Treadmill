@@ -77,6 +77,7 @@ import com.example.ftmstreadmill.ui.common.openHealthConnectInstall
 import com.example.ftmstreadmill.ui.common.speedUnitLabel
 import com.example.ftmstreadmill.ui.editor.durationStep
 import com.example.ftmstreadmill.ui.editor.round1
+import com.example.ftmstreadmill.ui.nav.message
 import com.example.ftmstreadmill.ui.theme.Ftms
 import com.example.ftmstreadmill.ui.theme.Numerals
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -205,7 +206,7 @@ fun SettingsScreen(onBack: () -> Unit, viewModel: SettingsViewModel = hiltViewMo
         if (uri != null) {
             scope.launch {
                 val result = viewModel.restore(uri)
-                snackbar.showSnackbar(result?.let { res.getString(R.string.restored, it.workouts, it.sessions) } ?: restoreFailed)
+                snackbar.showSnackbar(result?.message(res) ?: restoreFailed)
             }
         }
     }

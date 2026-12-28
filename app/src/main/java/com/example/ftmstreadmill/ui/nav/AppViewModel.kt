@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.ftmstreadmill.R
 import com.example.ftmstreadmill.data.BackupJson
 import com.example.ftmstreadmill.data.BackupManager
+import com.example.ftmstreadmill.data.RestoreResult
 import com.example.ftmstreadmill.data.SettingsRepository
 import com.example.ftmstreadmill.data.ThemeSettings
 import com.example.ftmstreadmill.data.WorkoutRepository
@@ -33,7 +34,7 @@ sealed interface ImportResult {
 
     /** The file is a whole backup, not workouts. Nothing is restored yet. */
     data class Backup(val text: String) : ImportResult
-    data class Restored(val workouts: Int, val sessions: Int) : ImportResult
+    data class Restored(val added: RestoreResult) : ImportResult
 }
 
 /** Activity-wide state: the running workout for the mini bar, and file imports from other apps. */
@@ -103,8 +104,7 @@ suspend fun importFrom(context: Context, workouts: WorkoutRepository, uri: Uri):
 
 /** Adds what's missing from a backup's [text]. */
 suspend fun restoreFrom(context: Context, backup: BackupManager, text: String): ImportResult = try {
-    val restored = backup.restore(text)
-    ImportResult.Restored(restored.workouts, restored.sessions)
+    ImportResult.Restored(backup.restore(text))
 } catch (e: WorkoutFormatException) {
     ImportResult.Failed(context.getString(R.string.restore_failed))
 }
