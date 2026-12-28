@@ -47,8 +47,8 @@ fun MetricValue(
 
 /**
  * A large readout: label in its meaning color, the number at display size, the unit underneath. Used for speed and
- * incline on the Treadmill tab and in glanceable mode. [numberModifier] and [onNumberLayout]
- * let a number roll in.
+ * incline on the Treadmill tab and in glanceable mode. [numberModifier] and [onNumberLayout] let the Treadmill tab roll
+ * its first number in.
  */
 @Composable
 fun Readout(
