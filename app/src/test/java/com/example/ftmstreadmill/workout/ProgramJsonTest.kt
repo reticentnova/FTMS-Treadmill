@@ -212,4 +212,59 @@ class ProgramJsonTest {
         assertEquals("\"P\": \"\" isn't a weekday", message(file("5", """"runDays":[{}],""").replace("[5]", """[{"runs":[{"name":"E","intervals":[{"duration":60,"speed":5}]}]}]""")))
         assertEquals("\"P\" was made by a newer version of the app (format version 2)", message(file("5", """"version":2,""")))
     }
+
+    private val tooBig = "This program is too big to open."
+
+    private fun decodeError(text: String) = assertThrows(WorkoutFormatException::class.java) { ProgramJson.decode(text) }.message
+
+    @Test
+    fun `text too long to save is refused`() {
+        val long = "x".repeat(3_000_000)
+        val run = """{"name":"E","intervals":[{"duration":60,"speed":5}]}"""
+        assertEquals(tooBig, decodeError("""{"format":"ftms-program","name":"$long","weeks":[{"runs":[$run]}]}"""))
+        assertEquals(tooBig, decodeError("""{"format":"ftms-program","name":"$long"}"""))
+        assertEquals(tooBig, decodeError("""{"format":"ftms-program","name":"P","goal":"$long","weeks":[{"runs":[$run]}]}"""))
+        assertEquals(tooBig, decodeError("""{"format":"ftms-program","name":"P","runDays":["$long"],"weeks":[{"runs":[$run]}]}"""))
+        val milestone = ProgramTemplate("P", null, RunDays.NONE, null, listOf(listOf(TemplateRun(easy, milestone = long))))
+        assertEquals(tooBig, decodeError(ProgramJson.encode(milestone)))
+        val described = ProgramTemplate("P", null, RunDays.NONE, null, listOf(listOf(TemplateRun(easy.copy(description = long)))))
+        assertEquals(tooBig, decodeError(ProgramJson.encode(described)))
+    }
+
+    @Test
+    fun `a small file that repeats into too many runs is refused`() {
+        val week = """{"repeat":14,"run":{"name":"E","intervals":[{"speed":5}]}}"""
+        fun file(weeks: Int) = """{"format":"ftms-program","name":"P","weeks":[${List(weeks) { week }.joinToString(",")}]}"""
+        assertEquals(tooBig, decodeError(file(20_000)))
+        assertEquals(tooBig, decodeError(file(72)))
+        assertEquals(994, ProgramJson.decode(file(71)).runCount)
+    }
+
+    @Test
+    fun `runs too big to save or draw are refused`() {
+        fun file(intervals: String, weeks: Int = 1) = """{"format":"ftms-program","name":"P","weeks":[""" +
+            List(weeks) { """{"repeat":14,"run":{"name":"E","intervals":[$intervals]}}""" }.joinToString(",") + "]}"
+        val step = """{"speed":5}"""
+        // One run that takes more than a database row can hold once it's saved.
+        assertEquals(tooBig, decodeError(file(List(10_000) { step }.joinToString(","))))
+        // A few big runs repeated into more than the app can load.
+        assertEquals(tooBig, decodeError(file(List(1_500) { step }.joinToString(","), weeks = 10)))
+        // Repeats that expand into far more intervals than the file has.
+        val repeat = """{"repeat":99,"intervals":[${List(250) { step }.joinToString(",")}]}"""
+        assertEquals(tooBig, decodeError(file(repeat)))
+        assertEquals(tooBig, decodeError(file("""{"repeat":99,"intervals":[$step,$step,$step]}""", weeks = 71)))
+    }
+
+    @Test
+    fun `a program far bigger than anyone would build still opens`() {
+        // Every day for two years, each run different, with 30 separate intervals and a long note.
+        val weeks = List(104) { w ->
+            List(7) { d ->
+                val steps = List(30) { Segment("Interval $it", 60 + it, 5.0 + it / 10.0, 1.5) }
+                TemplateRun(Workout(name = "Week $w day $d", description = "Note ".repeat(100), intervals = steps), "Milestone $w $d")
+            }
+        }
+        val template = ProgramTemplate("Two years", "Goal", RunDays.of(MONDAY), 390, weeks)
+        assertEquals(template, roundTrip(template))
+    }
 }

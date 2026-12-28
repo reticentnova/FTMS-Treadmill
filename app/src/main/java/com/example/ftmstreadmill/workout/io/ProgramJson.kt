@@ -118,6 +118,8 @@ object ProgramJson {
             throw WorkoutFormatException("This program file is damaged and can't be read.")
         } ?: throw WorkoutFormatException("This file isn't a program.")
         if (root.string("format") != FORMAT) throw WorkoutFormatException("This file isn't a program.")
+        val budget = FileBudget("This program is too big to open.")
+        budget.checkText(root)
         val name = root.string("name")?.takeIf { it.isNotBlank() } ?: throw WorkoutFormatException("A program needs a name")
         val version = (root["version"] as? JsonPrimitive)?.intOrNull ?: VERSION
         if (version > VERSION) {
@@ -130,12 +132,15 @@ object ProgramJson {
             val runs = week["runs"]
             val repeatRun = week["run"]
             when {
-                runs is JsonArray -> runs.mapIndexed { j, r -> run(r as? JsonObject, "$label, run ${j + 1}") }
+                runs is JsonArray -> runs.mapIndexed { j, r ->
+                    run(r as? JsonObject, "$label, run ${j + 1}").also { budget.add(it.workout) }
+                }
                 repeatRun is JsonObject -> {
                     val times = (week["repeat"] as? JsonPrimitive)?.intOrNull
                         ?: throw WorkoutFormatException("$label needs \"runs\" or a \"repeat\" count")
                     if (times !in 1..MAX_REPEATS) throw WorkoutFormatException("$label repeats $times times; use 1 to $MAX_REPEATS")
                     val one = run(repeatRun, "$label run")
+                    budget.add(one.workout, times)
                     List(times) { one }
                 }
                 else -> throw WorkoutFormatException("$label needs \"runs\" or \"repeat\" and \"run\"")
