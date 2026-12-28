@@ -37,6 +37,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
@@ -171,9 +172,8 @@ fun ProgramWall(
     progress: ProgramProgress,
     onOpen: ((ProgramItem) -> Unit)?,
     modifier: Modifier = Modifier,
-    /** A run just done: its color fills in left to right as [freshFill] goes from 0 to 1, then it gets its check. */
-    fresh: Long? = null,
-    freshFill: Float = 1f,
+    /** A run that just turned done or not done, while its cell changes. */
+    change: CellChange? = null,
 ) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         program.weeks.forEach { week ->
@@ -195,7 +195,7 @@ fun ProgramWall(
                                     isNext = item.id == progress.next?.id,
                                     onClick = onOpen?.let { open -> { open(item) } },
                                     modifier = Modifier.weight(1f),
-                                    fill = if (item.id == fresh) freshFill else null,
+                                    change = change?.takeIf { it.itemId == item.id },
                                 )
                             }
                             repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
@@ -208,7 +208,7 @@ fun ProgramWall(
 }
 
 @Composable
-private fun WallCell(item: ProgramItem, isNext: Boolean, onClick: (() -> Unit)?, modifier: Modifier = Modifier, fill: Float? = null) {
+private fun WallCell(item: ProgramItem, isNext: Boolean, onClick: (() -> Unit)?, modifier: Modifier = Modifier, change: CellChange? = null) {
     val plan = rememberPlan(item)
     val shape = RoundedCornerShape(8.dp)
     val state = stringResource(
@@ -231,27 +231,43 @@ private fun WallCell(item: ProgramItem, isNext: Boolean, onClick: (() -> Unit)?,
     ) {
         if (plan != null) {
             val inset = Modifier.fillMaxSize().padding(8.dp)
-            if (fill != null) {
-                BeltProfile(plan, inset, tint = MaterialTheme.colorScheme.outlineVariant)
+            val gray = MaterialTheme.colorScheme.outlineVariant
+            if (change != null) {
+                BeltProfile(plan, inset, tint = if (!isNext) gray else null)
                 BeltProfile(
                     plan,
-                    inset.drawWithContent { clipRect(right = size.width * fill) { this@drawWithContent.drawContent() } },
+                    if (item.done) {
+                        inset.drawWithContent { clipRect(right = size.width * change.color()) { this@drawWithContent.drawContent() } }
+                    } else {
+                        inset.graphicsLayer { alpha = change.color() }
+                    },
                 )
             } else {
-                BeltProfile(plan, inset, tint = if (!item.done && !isNext) MaterialTheme.colorScheme.outlineVariant else null)
+                BeltProfile(plan, inset, tint = if (!item.done && !isNext) gray else null)
             }
         }
-        if (item.done && (fill == null || fill >= 1f)) DoneBadge(Modifier.align(Alignment.TopEnd).padding(3.dp))
+        if (item.done || change != null) {
+            DoneBadge(
+                Modifier.align(Alignment.TopEnd).padding(3.dp).then(if (change != null) Modifier.graphicsLayer { alpha = change.check() } else Modifier),
+                drawn = { if (change != null && item.done) change.check() else 1f },
+            )
+        }
     }
 }
 
+/** A check in a filled circle. [drawn] is how much of the check to show, for one that draws itself. */
 @Composable
-fun DoneBadge(modifier: Modifier = Modifier, size: Int = 15) {
+fun DoneBadge(modifier: Modifier = Modifier, size: Int = 15, drawn: () -> Float = { 1f }) {
     Box(
         modifier.size(size.dp).clip(CircleShape).background(MaterialTheme.colorScheme.onSurface),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(Icons.Default.Check, contentDescription = null, tint = MaterialTheme.colorScheme.surface, modifier = Modifier.size((size * 0.7f).dp))
+        Icon(
+            Icons.Default.Check,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.surface,
+            modifier = Modifier.size((size * 0.7f).dp).drawWithContent { clipRect(right = this.size.width * drawn()) { this@drawWithContent.drawContent() } },
+        )
     }
 }
 

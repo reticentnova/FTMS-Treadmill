@@ -55,6 +55,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -81,6 +82,7 @@ import com.example.ftmstreadmill.R
 import com.example.ftmstreadmill.ui.common.BeltProfile
 import com.example.ftmstreadmill.ui.common.Entrance
 import com.example.ftmstreadmill.ui.common.SettingsAction
+import com.example.ftmstreadmill.ui.common.rememberAnimationsOn
 import com.example.ftmstreadmill.ui.common.rememberEntrance
 import com.example.ftmstreadmill.ui.theme.Ftms
 import com.example.ftmstreadmill.ui.theme.Numerals
@@ -121,6 +123,8 @@ fun ProgramsScreen(
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     val entrance = rememberEntrance(ready = !state.loading)
     var sheet by remember { mutableStateOf<ProgramSheet?>(null) }
+    var mark by remember { mutableStateOf<RunMark?>(null) }
+    val animationsOn = rememberAnimationsOn()
     var showBusy by remember { mutableStateOf(false) }
     var confirmRestart by remember { mutableStateOf(false) }
     val program = state.selected
@@ -135,6 +139,14 @@ fun ProgramsScreen(
                 if (viewModel.connect()) snackbar.showSnackbar(res.getString(R.string.program_connecting)) else onConnect()
             }
         }
+    }
+
+    // The change on the wall starts when the run itself has changed.
+    val marked = mark?.takeIf { m -> program?.items?.any { it.id == m.itemId && it.done == m.done } == true }
+    LaunchedEffect(marked) {
+        if (marked == null) return@LaunchedEffect
+        marked.play()
+        mark = null
     }
 
     Scaffold(
@@ -169,6 +181,7 @@ fun ProgramsScreen(
                 progress = progress,
                 padding = padding,
                 entrance = entrance,
+                change = marked?.change,
                 onStart = ::startRun,
                 onOpenRun = { sheet = ProgramSheet.Run(it.id) },
                 onSchedule = { sheet = ProgramSheet.Schedule },
@@ -200,6 +213,7 @@ fun ProgramsScreen(
                 },
                 onSetDone = { done ->
                     sheet = null
+                    if (animationsOn) mark = RunMark(item.id, done, inColor = item.id == progress?.next?.id)
                     viewModel.setDone(item, done)
                     val name = runNameFor(res, item)
                     scope.launch {
@@ -380,6 +394,7 @@ private fun ProgramContent(
     progress: ProgramProgress,
     padding: PaddingValues,
     entrance: Entrance,
+    change: CellChange?,
     onStart: (ProgramItem) -> Unit,
     onOpenRun: (ProgramItem) -> Unit,
     onSchedule: () -> Unit,
@@ -437,7 +452,7 @@ private fun ProgramContent(
             }
         }
         item { SectionTitle(stringResource(R.string.program_all_runs)) }
-        item { ProgramWall(program, progress, onOpen = onOpenRun) }
+        item { ProgramWall(program, progress, onOpen = onOpenRun, change = change) }
         item {
             Text(stringResource(R.string.program_all_runs_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }

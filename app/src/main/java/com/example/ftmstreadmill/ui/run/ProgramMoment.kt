@@ -49,6 +49,7 @@ import com.example.ftmstreadmill.R
 import com.example.ftmstreadmill.ui.common.Units
 import com.example.ftmstreadmill.ui.common.distanceUnitLabel
 import com.example.ftmstreadmill.ui.common.rememberAnimationsOn
+import com.example.ftmstreadmill.ui.programs.CellChange
 import com.example.ftmstreadmill.ui.programs.ProgramRuler
 import com.example.ftmstreadmill.ui.programs.ProgramWall
 import com.example.ftmstreadmill.ui.programs.formatMinuteOfDay
@@ -100,6 +101,8 @@ fun ProgramMoment(
 
     val animationsOn = rememberAnimationsOn()
     val fill = remember { Animatable(0f) }
+    // The run's color fills in left to right, then it gets its check.
+    val change = remember(item.id) { CellChange(item.id, color = { fill.value }, check = { if (fill.value >= 1f) 1f else 0f }) }
     LaunchedEffect(item.done) {
         if (!item.done) return@LaunchedEffect
         if (animationsOn) fill.animateTo(1f, tween(FILL_MS, delayMillis = FILL_DELAY_MS, easing = FastOutSlowInEasing))
@@ -135,8 +138,7 @@ fun ProgramMoment(
                         program,
                         progress,
                         onOpen = null,
-                        fresh = item.id.takeIf { item.done },
-                        freshFill = fill.value,
+                        change = change.takeIf { item.done },
                     )
                 }
                 if (!item.done) {
