@@ -195,7 +195,6 @@ fun WorkoutDetailScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 workout.description?.let { item { Text(it, style = MaterialTheme.typography.bodyLarge) } }
-                item { Text(workoutStats(plan, state.imperial), style = MaterialTheme.typography.titleSmall) }
                 item {
                     BeltProfile(
                         plan,
@@ -204,6 +203,7 @@ fun WorkoutDetailScreen(
                         entrance = entrance,
                     )
                 }
+                item { Text(workoutStats(plan, state.imperial), style = MaterialTheme.typography.titleSmall) }
                 item {
                     Text(
                         stringResource(R.string.segments),

@@ -319,9 +319,10 @@ fun WorkoutCard(
                 Text(
                     workout.name,
                     style = MaterialTheme.typography.titleMedium,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
+                    // The padding only shows around two lines; one is as tall as the buttons beside it.
+                    modifier = Modifier.weight(1f).padding(top = 8.dp, bottom = 4.dp),
                 )
                 if (favorite != null) {
                     FavoriteStar(favorite, stringResource(R.string.favorite_workout, workout.name), onFavorite)
@@ -494,12 +495,12 @@ private fun RecentRow(recent: List<SavedWorkout>, entrance: Entrance, onOpen: (L
                 ) {
                     Column(Modifier.padding(12.dp)) {
                         Text(item.workout.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        BeltProfile(plan, Modifier.fillMaxWidth().padding(vertical = 8.dp).height(32.dp), entrance = entrance)
                         Text(
                             if (plan.hasOpenSegment) stringResource(R.string.open_ended) else WorkoutFormat.approxDuration(plan.totalSec),
-                            style = MaterialTheme.typography.bodySmall,
+                            style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        BeltProfile(plan, Modifier.fillMaxWidth().padding(top = 8.dp).height(32.dp), entrance = entrance)
                     }
                 }
             }
