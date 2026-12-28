@@ -147,4 +147,29 @@ class WorkoutJsonTest {
         assertTrue("presets found in ${dir.absolutePath}", files.isNotEmpty())
         files.forEach { WorkoutJson.decodeSingle(it.readText()) }
     }
+
+    @Test
+    fun `an opened file too big to save is refused`() {
+        fun error(text: String) = assertThrows(WorkoutFormatException::class.java) { WorkoutJson.decodeFile(text) }.message
+        val tooBig = "This file is too big to open."
+        val long = "x".repeat(3_000_000)
+        assertEquals(tooBig, error(WorkoutJson.encode(sample.copy(name = long))))
+        assertEquals(tooBig, error(WorkoutJson.encode(sample.copy(description = long))))
+        assertEquals(tooBig, error(WorkoutJson.encodeAll(listOf(sample, sample.copy(name = long)))))
+        val step = """{"speed":5}"""
+        assertEquals(tooBig, error("""{"name":"Long","intervals":[${List(10_000) { step }.joinToString(",")}]}"""))
+        assertEquals(tooBig, error("[" + List(1_001) { """{"name":"E","intervals":[$step]}""" }.joinToString(",") + "]"))
+    }
+
+    @Test
+    fun `an opened file with a big library still opens`() {
+        val library = List(1_000) { sample.copy(name = "Workout $it") }
+        assertEquals(library, WorkoutJson.decodeFile(WorkoutJson.encodeAll(library)))
+    }
+
+    @Test
+    fun `workouts already saved have no size limit`() {
+        val long = sample.copy(description = "x".repeat(50_000))
+        assertEquals(long, WorkoutJson.decodeSingle(WorkoutJson.encode(long)))
+    }
 }

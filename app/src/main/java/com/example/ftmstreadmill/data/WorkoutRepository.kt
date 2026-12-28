@@ -32,6 +32,14 @@ sealed interface WorkoutSource {
     data class Preset(val id: String) : WorkoutSource
 }
 
+/** [name], with a number added when it's one of the [taken] names. */
+internal fun uniqueName(name: String, taken: Set<String>): String {
+    if (name !in taken) return name
+    var n = 2
+    while ("$name ($n)" in taken) n++
+    return "$name ($n)"
+}
+
 @Singleton
 class WorkoutRepository @Inject constructor(
     private val dao: WorkoutDao,
@@ -63,11 +71,11 @@ class WorkoutRepository @Inject constructor(
     suspend fun setFavorite(id: Long, favorite: Boolean) = dao.setFavorite(id, favorite)
 
     /** Saves a copy named so it doesn't clash with an existing workout. */
-    suspend fun saveCopy(workout: Workout): Long = save(null, workout.copy(name = uniqueName(workout.name)))
+    suspend fun saveCopy(workout: Workout): Long = save(null, workout.copy(name = uniqueName(workout.name, dao.names().toSet())))
 
     /** Parses [text] and adds every workout in it. Returns the number imported. */
     suspend fun import(text: String): Int {
-        val workouts = withContext(Dispatchers.Default) { WorkoutJson.decode(text) }
+        val workouts = withContext(Dispatchers.Default) { WorkoutJson.decodeFile(text) }
         workouts.forEach { saveCopy(it) }
         return workouts.size
     }
@@ -98,14 +106,6 @@ class WorkoutRepository @Inject constructor(
                 null
             }
         }
-    }
-
-    private suspend fun uniqueName(name: String): String {
-        val taken = dao.names().toSet()
-        if (name !in taken) return name
-        var n = 2
-        while ("$name ($n)" in taken) n++
-        return "$name ($n)"
     }
 
     private fun WorkoutEntity.toSaved(): SavedWorkout? = try {

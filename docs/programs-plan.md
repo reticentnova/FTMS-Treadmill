@@ -100,7 +100,7 @@ run 3", and deleting a session can offer to clear the item's done mark.
 Domain types live in `workout/model/Program.kt`: `Program`, `ProgramItem`, `ProgramStatus`, `RunDays` (a value
 class over the bitmask), and `ProgramProgress` (done count, total, next item, current week, `isBehind`).
 
-**Program file format** (`ftms-program`, version 1), used for bundled presets and later for export:
+**Program file format** (`ftms-program`, version 1), used for bundled presets and for Export in the program's menu:
 
 ```json
 {
@@ -115,7 +115,12 @@ class over the bitmask), and `ProgramProgress` (done count, total, next item, cu
 ```
 
 `{"repeat": 3, "run": …}` covers the weeks where all three runs are the same, so the Couch to 5k file stays short.
-`workout/io/ProgramJson.kt` decodes and validates the format, reusing `WorkoutJson.validate` for each run.
+`workout/io/ProgramJson.kt` reads, writes and validates the format, reusing `WorkoutJson.validate` for each run.
+
+An exported file holds the plan only: no dates, progress or status. A repeated week is left out, because repeating
+is one runner's pace and not part of the plan, unless its runs were changed; then it becomes a week of its own.
+Opening a program file, or importing it on the Workouts tab, adds it as a new paused program, so the active program
+and reminders stay as they are.
 
 ## Phase 1: Model, scheduler and the Couch to 5k preset
 
@@ -308,7 +313,6 @@ Open Settings.
 
 ## Not in this plan
 
-- Sharing or importing program files. The `ftms-program` format is ready for it, so it can be a small follow-up.
 - More preset programs: a 10k bridge, a walking plan, an incline plan.
 - Moving workouts out of My workouts, and multi-select on the Workouts tab (the user chose the builder picker).
 - Wear OS, widgets, and calendar app sync.

@@ -12,6 +12,9 @@
     <string name="program_restart">Restart from week 1</string>
     <string name="program_delete">Delete program</string>
     <string name="program_deleted">Deleted %1$s</string>
+    <string name="program_exported">Program file saved</string>
+    <!-- The program's name, then what to do next: "Make active" is in the program's menu. -->
+    <string name="program_imported">Added %1$s. Make it active when you\'re ready.</string>
     <string name="program_restart_title">Restart %1$s?</string>
     <string name="program_restart_body">This clears your progress and plans every run again from today. Your runs stay in History.</string>
     <string name="program_restart_confirm">Restart</string>

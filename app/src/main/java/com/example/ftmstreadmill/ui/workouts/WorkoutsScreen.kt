@@ -73,6 +73,7 @@ import com.example.ftmstreadmill.ui.common.BeltProfile
 import com.example.ftmstreadmill.ui.common.Units
 import com.example.ftmstreadmill.ui.common.WorkoutFormat
 import com.example.ftmstreadmill.ui.common.distanceUnitLabel
+import com.example.ftmstreadmill.ui.nav.ImportResult
 import com.example.ftmstreadmill.ui.nav.showImport
 import com.example.ftmstreadmill.workout.io.WorkoutJson
 import com.example.ftmstreadmill.workout.model.Workout
@@ -89,6 +90,7 @@ fun WorkoutsScreen(
     onEdit: (Long) -> Unit,
     onOpenSettings: () -> Unit,
     onNewProgram: (workoutId: Long?, presetId: String?) -> Unit,
+    onImportedProgram: (ImportResult) -> Unit,
     viewModel: WorkoutsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -120,7 +122,9 @@ fun WorkoutsScreen(
                     )
                     if (result == SnackbarResult.ActionPerformed) viewModel.undoDelete()
                 }
-                is WorkoutsMessage.Imported -> snackbar.showImport(message.result, res, onRestore = viewModel::restore)
+                is WorkoutsMessage.Imported ->
+                    if (message.result is ImportResult.ImportedProgram) onImportedProgram(message.result)
+                    else snackbar.showImport(message.result, res, onRestore = viewModel::restore)
                 WorkoutsMessage.Exported -> snackbar.showSnackbar(res.getString(R.string.export_done))
                 WorkoutsMessage.ExportFailed -> snackbar.showSnackbar(res.getString(R.string.export_failed))
                 is WorkoutsMessage.Copied -> snackbar.showSnackbar(res.getString(R.string.workout_copied, message.name))

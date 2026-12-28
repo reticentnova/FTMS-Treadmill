@@ -2,6 +2,7 @@ package com.example.ftmstreadmill.ui.programs
 
 import android.content.Context
 import android.content.pm.PackageManager
+import android.net.Uri
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -12,9 +13,13 @@ import com.example.ftmstreadmill.data.ProgramRepository
 import com.example.ftmstreadmill.data.SettingsRepository
 import com.example.ftmstreadmill.data.TreadmillController
 import com.example.ftmstreadmill.ui.common.UndoMessages
+import com.example.ftmstreadmill.ui.workouts.PendingExport
+import com.example.ftmstreadmill.ui.workouts.WorkoutsViewModel
 import com.example.ftmstreadmill.workout.ProgramScheduler
 import com.example.ftmstreadmill.workout.WorkoutEngine
 import com.example.ftmstreadmill.workout.WorkoutRunState
+import com.example.ftmstreadmill.workout.io.ProgramJson
+import com.example.ftmstreadmill.workout.io.toTemplate
 import com.example.ftmstreadmill.workout.model.Program
 import com.example.ftmstreadmill.workout.model.ProgramItem
 import com.example.ftmstreadmill.workout.model.ProgramProgress
@@ -22,6 +27,8 @@ import com.example.ftmstreadmill.workout.model.ProgramStatus
 import com.example.ftmstreadmill.workout.model.RunDays
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -30,6 +37,7 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -53,6 +61,8 @@ data class ProgramsUiState(
 }
 
 enum class StartOutcome { STARTED, BUSY, NOT_CONNECTED }
+
+enum class ProgramsMessage { EXPORTED, EXPORT_FAILED }
 
 @HiltViewModel
 class ProgramsViewModel @Inject constructor(
@@ -94,6 +104,11 @@ class ProgramsViewModel @Inject constructor(
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ProgramsUiState())
 
+    private val _messages = Channel<ProgramsMessage>(Channel.BUFFERED)
+    val messages: Flow<ProgramsMessage> = _messages.receiveAsFlow()
+
+    private var pendingExport: PendingExport? = null
+
     init {
         // A program just built elsewhere opens here.
         viewModelScope.launch {
@@ -134,6 +149,23 @@ class ProgramsViewModel @Inject constructor(
         val removed = repository.delete(id) ?: return@launch
         if (selectedId.value == id) selectedId.value = null
         undo.post(message) { selectedId.value = repository.restore(removed) }
+    }
+
+    /** Prepares a file with the plan, without progress. Returns the suggested file name for the system file picker. */
+    fun prepareExport(program: Program): String =
+        PendingExport(WorkoutsViewModel.fileName(program.name, fallback = "program"), ProgramJson.encode(program.toTemplate()))
+            .also { pendingExport = it }
+            .fileName
+
+    fun writeExport(uri: Uri?) {
+        val export = pendingExport
+        pendingExport = null
+        if (uri == null) return
+        viewModelScope.launch {
+            // Nothing is pending when Android closed the app while the file picker was open.
+            val saved = export?.writeTo(context, uri) ?: false
+            _messages.send(if (saved) ProgramsMessage.EXPORTED else ProgramsMessage.EXPORT_FAILED)
+        }
     }
 
     /** Starts [item] as a program run, so finishing it marks it done. */

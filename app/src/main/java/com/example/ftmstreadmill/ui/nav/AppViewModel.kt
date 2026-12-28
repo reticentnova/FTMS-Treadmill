@@ -7,11 +7,13 @@ import androidx.lifecycle.viewModelScope
 import com.example.ftmstreadmill.R
 import com.example.ftmstreadmill.data.BackupJson
 import com.example.ftmstreadmill.data.BackupManager
+import com.example.ftmstreadmill.data.ProgramRepository
 import com.example.ftmstreadmill.data.RestoreResult
 import com.example.ftmstreadmill.data.SettingsRepository
 import com.example.ftmstreadmill.data.ThemeSettings
 import com.example.ftmstreadmill.data.WorkoutRepository
 import com.example.ftmstreadmill.workout.WorkoutEngine
+import com.example.ftmstreadmill.workout.io.ProgramJson
 import com.example.ftmstreadmill.workout.io.WorkoutFormatException
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -30,6 +32,7 @@ import javax.inject.Inject
 
 sealed interface ImportResult {
     data class Imported(val count: Int) : ImportResult
+    data class ImportedProgram(val name: String) : ImportResult
     data class Failed(val reason: String?) : ImportResult
 
     /** The file is a whole backup, not workouts. Nothing is restored yet. */
@@ -42,6 +45,7 @@ sealed interface ImportResult {
 class AppViewModel @Inject constructor(
     val engine: WorkoutEngine,
     private val workouts: WorkoutRepository,
+    private val programs: ProgramRepository,
     private val backup: BackupManager,
     settings: SettingsRepository,
     undoMessages: com.example.ftmstreadmill.ui.common.UndoMessages,
@@ -76,7 +80,12 @@ class AppViewModel @Inject constructor(
     }
 
     fun import(uri: Uri) {
-        viewModelScope.launch { _imports.send(importFrom(context, workouts, uri)) }
+        viewModelScope.launch { _imports.send(importFrom(context, workouts, programs, uri)) }
+    }
+
+    /** Shows the result of an import made on a screen that is about to close. */
+    fun showImport(result: ImportResult) {
+        _imports.trySend(result)
     }
 
     fun restore(text: String) {
@@ -84,15 +93,15 @@ class AppViewModel @Inject constructor(
     }
 }
 
-/** Reads a workout file through the content resolver and saves what it contains. A backup is only recognized. */
-suspend fun importFrom(context: Context, workouts: WorkoutRepository, uri: Uri): ImportResult = try {
+/** Reads a workout or program file through the content resolver and saves what's in it. A backup is only recognized. */
+suspend fun importFrom(context: Context, workouts: WorkoutRepository, programs: ProgramRepository, uri: Uri): ImportResult = try {
     val text = withContext(Dispatchers.IO) {
         context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
     } ?: throw IOException("Could not open file")
-    if (withContext(Dispatchers.Default) { BackupJson.isBackup(text) }) {
-        ImportResult.Backup(text)
-    } else {
-        ImportResult.Imported(workouts.import(text))
+    when {
+        withContext(Dispatchers.Default) { BackupJson.isBackup(text) } -> ImportResult.Backup(text)
+        withContext(Dispatchers.Default) { ProgramJson.isProgram(text) } -> ImportResult.ImportedProgram(programs.import(text))
+        else -> ImportResult.Imported(workouts.import(text))
     }
 } catch (e: WorkoutFormatException) {
     ImportResult.Failed(e.message)

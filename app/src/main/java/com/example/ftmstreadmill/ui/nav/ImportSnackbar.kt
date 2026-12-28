@@ -10,6 +10,7 @@ import com.example.ftmstreadmill.data.RestoreResult
 suspend fun SnackbarHostState.showImport(result: ImportResult, res: Resources, onRestore: (String) -> Unit) {
     when (result) {
         is ImportResult.Imported -> showSnackbar(res.getQuantityString(R.plurals.imported_workouts, result.count, result.count))
+        is ImportResult.ImportedProgram -> showSnackbar(res.getString(R.string.program_imported, result.name))
         is ImportResult.Failed -> showSnackbar(result.reason ?: res.getString(R.string.import_failed), withDismissAction = true)
         is ImportResult.Backup -> {
             val answer = showSnackbar(res.getString(R.string.backup_opened), res.getString(R.string.restore), withDismissAction = true)

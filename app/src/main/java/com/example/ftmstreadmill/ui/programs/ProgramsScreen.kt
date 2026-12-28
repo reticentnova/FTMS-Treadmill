@@ -1,5 +1,7 @@
 package com.example.ftmstreadmill.ui.programs
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -55,6 +57,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -84,6 +87,7 @@ import com.example.ftmstreadmill.ui.theme.Ftms
 import com.example.ftmstreadmill.ui.theme.Numerals
 import com.example.ftmstreadmill.ui.theme.PrimaryButtonShape
 import com.example.ftmstreadmill.workout.ProgramScheduler
+import com.example.ftmstreadmill.workout.io.WorkoutJson
 import com.example.ftmstreadmill.workout.model.Program
 import com.example.ftmstreadmill.workout.model.ProgramItem
 import com.example.ftmstreadmill.workout.model.ProgramProgress
@@ -123,6 +127,22 @@ fun ProgramsScreen(
     val program = state.selected
     val progress = state.progress
 
+    val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(WorkoutJson.MIME_TYPE)) { uri ->
+        viewModel.writeExport(uri)
+    }
+    LaunchedEffect(viewModel) {
+        viewModel.messages.collect { message ->
+            snackbar.showSnackbar(
+                res.getString(
+                    when (message) {
+                        ProgramsMessage.EXPORTED -> R.string.program_exported
+                        ProgramsMessage.EXPORT_FAILED -> R.string.export_failed
+                    },
+                ),
+            )
+        }
+    }
+
     fun startRun(item: ProgramItem) {
         sheet = null
         when (viewModel.start(item)) {
@@ -148,6 +168,7 @@ fun ProgramsScreen(
                             onActivate = { viewModel.activate(program.id) },
                             onPause = { viewModel.pause(program.id) },
                             onRestart = { confirmRestart = true },
+                            onExport = { exportLauncher.launch(viewModel.prepareExport(program)) },
                             onDelete = { viewModel.delete(program.id, res.getString(R.string.program_deleted, program.name)) },
                         )
                     }
@@ -316,6 +337,7 @@ private fun ProgramMenu(
     onActivate: () -> Unit,
     onPause: () -> Unit,
     onRestart: () -> Unit,
+    onExport: () -> Unit,
     onDelete: () -> Unit,
 ) {
     var open by remember { mutableStateOf(false) }
@@ -329,6 +351,12 @@ private fun ProgramMenu(
                 ProgramStatus.FINISHED -> Unit
             }
             DropdownMenuItem(text = { Text(stringResource(R.string.program_restart)) }, onClick = { open = false; onRestart() })
+            // A program whose runs can't be read has no plan to export.
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.export)) },
+                onClick = { open = false; onExport() },
+                enabled = program.items.isNotEmpty(),
+            )
             DropdownMenuItem(text = { Text(stringResource(R.string.program_delete)) }, onClick = { open = false; onDelete() })
         }
     }
