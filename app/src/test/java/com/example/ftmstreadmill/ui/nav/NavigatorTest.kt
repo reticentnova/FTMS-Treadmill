@@ -44,6 +44,20 @@ class NavigatorTest {
     }
 
     @Test
+    fun theSameWorkoutOpensFromTheCardThatWasTapped() {
+        val inList = Route.WorkoutDetail(savedId = 1, openedFrom = CardPlace.LIST)
+        val recent = Route.WorkoutDetail(savedId = 1, openedFrom = CardPlace.RECENT)
+        navigator.selectTab(Route.Workouts)
+        navigator.push(recent)
+        navigator.push(recent) // a double tap
+        assertEquals(listOf(Route.Control, Route.Workouts, recent), stack)
+        navigator.back()
+        assertEquals(recent, navigator.card)
+        navigator.push(inList)
+        assertEquals(inList, navigator.card)
+    }
+
+    @Test
     fun aSettledScreenIsTheOneTheNextBackCloses() {
         navigator.selectTab(Route.Programs)
         navigator.push(Route.Settings)

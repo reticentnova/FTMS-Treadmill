@@ -32,12 +32,15 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
+import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
+import androidx.compose.material3.adaptive.layout.calculatePaneScaffoldDirective
 import androidx.compose.material3.adaptive.navigation3.ListDetailSceneStrategy
 import androidx.compose.material3.adaptive.navigation3.rememberListDetailSceneStrategy
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.material3.adaptive.navigationsuite.rememberNavigationSuiteScaffoldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -55,6 +58,7 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import com.example.ftmstreadmill.R
+import com.example.ftmstreadmill.ui.common.CardFlights
 import com.example.ftmstreadmill.ui.common.Units
 import com.example.ftmstreadmill.ui.common.segmentTitle
 import com.example.ftmstreadmill.ui.control.ControlScreen
@@ -119,8 +123,11 @@ fun AppShell(appViewModel: AppViewModel) {
     }
 
     val routes = remember { HashMap<Any, NavKey>() }
-    val motion = remember(navigator) { cardMotion(navigator, routes::get) }
-    val listDetail = rememberListDetailSceneStrategy<NavKey>()
+    val flights = remember { CardFlights() }
+    val motion = remember(navigator) { cardMotion(navigator, flights, routes::get) }
+    val panes = calculatePaneScaffoldDirective(currentWindowAdaptiveInfoV2())
+    val listDetail = rememberListDetailSceneStrategy<NavKey>(directive = panes)
+    SideEffect { flights.onePane = panes.maxHorizontalPartitions == 1 }
 
     NavigationSuiteScaffold(
         navigationSuiteItems = {
@@ -157,12 +164,13 @@ fun AppShell(appViewModel: AppViewModel) {
                         transitionSpec = { NoNavTransition },
                         popTransitionSpec = { NoNavTransition },
                         predictivePopTransitionSpec = { NoNavTransition },
-                        entryProvider = entryProvider<NavKey> {
+                        // Kept, because a pane's metadata only equals itself: with new entries, letting go of a back swipe to
+                        // Workouts or History looks like going to another screen, and the closing one vanishes at once.
+                        entryProvider = remember(navigator) { entryProvider<NavKey> {
                             entry<Route.Control> { ControlScreen(onOpenSettings = { navigator.push(Route.Settings) }, onBrowseWorkouts = { navigator.selectTab(Route.Workouts) }, onOpenRun = navigator::openRun) }
                             entry<Route.Workouts>(metadata = ListDetailSceneStrategy.listPane()) {
                                 WorkoutsScreen(
-                                    onOpenSaved = { navigator.push(Route.WorkoutDetail(savedId = it)) },
-                                    onOpenPreset = { navigator.push(Route.WorkoutDetail(presetId = it)) },
+                                    onOpen = navigator::push,
                                     onNewWorkout = { navigator.push(Route.Editor()) },
                                     onEdit = { navigator.push(Route.Editor(workoutId = it)) },
                                     onOpenSettings = { navigator.push(Route.Settings) },
@@ -228,7 +236,7 @@ fun AppShell(appViewModel: AppViewModel) {
                                 )
                             }
                             entry<Route.Settings> { SettingsScreen(onBack = navigator::back) }
-                        }.let { provide -> { key -> provide(key).also { routes[it.contentKey] = key } } },
+                        }.let { provide -> { key -> provide(key).also { routes[it.contentKey] = key } } } },
                     )
                 }
                 if (showNavigation && runState !is WorkoutRunState.Idle) {
