@@ -24,10 +24,12 @@ android {
 
     buildTypes {
         release {
+            // The whole app, not packageScope: optimizing only the libraries is experimental, and it crashed at launch.
             optimization {
                 enable = true
-                packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
             }
+            // The debug key, so a release build installs over a debug one and keeps its data. Publishing needs its own key.
+            signingConfig = signingConfigs.getByName("debug")
         }
     }
     compileOptions {
