@@ -49,6 +49,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
+import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
@@ -116,7 +117,9 @@ fun AppShell(appViewModel: AppViewModel) {
         }
     }
 
-    val listDetail = rememberListDetailSceneStrategy<androidx.navigation3.runtime.NavKey>()
+    val routes = remember { HashMap<Any, NavKey>() }
+    val motion = remember(navigator) { cardMotion(navigator, routes::get) }
+    val listDetail = rememberListDetailSceneStrategy<NavKey>()
 
     NavigationSuiteScaffold(
         navigationSuiteItems = {
@@ -148,8 +151,12 @@ fun AppShell(appViewModel: AppViewModel) {
                         entryDecorators = listOf(
                             rememberSaveableStateHolderNavEntryDecorator(),
                             rememberViewModelStoreNavEntryDecorator(),
+                            motion,
                         ),
-                        entryProvider = entryProvider {
+                        transitionSpec = { NoNavTransition },
+                        popTransitionSpec = { NoNavTransition },
+                        predictivePopTransitionSpec = { NoNavTransition },
+                        entryProvider = entryProvider<NavKey> {
                             entry<Route.Control> { ControlScreen(onOpenSettings = { navigator.push(Route.Settings) }, onBrowseWorkouts = { navigator.selectTab(Route.Workouts) }, onOpenRun = navigator::openRun) }
                             entry<Route.Workouts>(metadata = ListDetailSceneStrategy.listPane()) {
                                 WorkoutsScreen(
@@ -219,7 +226,7 @@ fun AppShell(appViewModel: AppViewModel) {
                                 )
                             }
                             entry<Route.Settings> { SettingsScreen(onBack = navigator::back) }
-                        },
+                        }.let { provide -> { key -> provide(key).also { routes[it.contentKey] = key } } },
                     )
                 }
                 if (showNavigation && runState !is WorkoutRunState.Idle) {
