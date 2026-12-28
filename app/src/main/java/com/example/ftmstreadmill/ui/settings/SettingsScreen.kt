@@ -336,7 +336,7 @@ fun SettingsScreen(onBack: () -> Unit, viewModel: SettingsViewModel = hiltViewMo
                     stringResource(R.string.shortcuts_speed_note, speedUnitLabel(imperial)),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 4.dp, top = 6.dp),
+                    modifier = Modifier.padding(top = 8.dp),
                 )
 
                 Section(stringResource(R.string.settings_cues)) {
@@ -523,7 +523,7 @@ internal fun Heading(title: String) {
         title,
         style = MaterialTheme.typography.titleSmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(start = 4.dp, top = 24.dp, bottom = 8.dp),
+        modifier = Modifier.padding(top = 24.dp, bottom = 8.dp),
     )
 }
 
@@ -593,7 +593,7 @@ private fun ShortcutRow(label: String, color: androidx.compose.ui.graphics.Color
                     color = androidx.compose.ui.graphics.Color.Transparent,
                     border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 ) {
-                    Text(WorkoutFormat.incline(it), style = Numerals.body, modifier = Modifier.padding(horizontal = 9.dp, vertical = 2.dp))
+                    Text(WorkoutFormat.incline(it), style = Numerals.body, modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp))
                 }
             }
         }

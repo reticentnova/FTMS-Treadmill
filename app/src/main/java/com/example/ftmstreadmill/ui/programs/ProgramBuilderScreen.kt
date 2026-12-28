@@ -363,7 +363,7 @@ private fun RunRow(
             IconButton(onClick = {}, modifier = handle) {
                 Icon(Icons.Default.DragHandle, stringResource(R.string.program_drag_run, workout.name))
             }
-            plan?.let { BeltProfile(it, Modifier.width(64.dp).height(30.dp)) }
+            plan?.let { BeltProfile(it, Modifier.width(64.dp).height(32.dp)) }
             Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                 Text(workout.name, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 plan?.let {

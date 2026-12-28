@@ -22,7 +22,9 @@ val BarlowNumerals = FontFamily(Font(R.font.barlow_semicondensed_semibold, FontW
 
 private val base = Typography()
 
-private fun TextStyle.barlow(weight: FontWeight? = null) = copy(fontFamily = Barlow, fontWeight = weight ?: fontWeight)
+/** Material's letter spacing is set for Roboto and looks stretched in Barlow, so it goes back to zero. */
+private fun TextStyle.barlow(weight: FontWeight? = null) =
+    copy(fontFamily = Barlow, fontWeight = weight ?: fontWeight, letterSpacing = 0.sp)
 
 val FtmsTypography = Typography(
     displayLarge = base.displayLarge.barlow(FontWeight.SemiBold),

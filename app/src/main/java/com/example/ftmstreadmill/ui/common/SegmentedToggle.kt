@@ -180,7 +180,7 @@ private class SlideState(index: Int) {
 }
 
 private val TrackShape = RoundedCornerShape(12.dp)
-private val PillRadius = 9.dp
+private val PillRadius = 8.dp // The track's 12 dp minus its 4 dp padding.
 private val Gap = 2.dp
 private val SwitchEasing = CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f)
 private val Motion = tween<Float>(durationMillis = 160, easing = SwitchEasing)

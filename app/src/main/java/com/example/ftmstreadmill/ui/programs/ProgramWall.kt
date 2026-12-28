@@ -125,7 +125,7 @@ fun ProgramRuler(program: Program, progress: ProgramProgress, modifier: Modifier
     val description = stringResource(R.string.program_progress_description, progress.done, progress.total)
     Row(
         modifier.fillMaxWidth().height(10.dp).clearAndSetSemantics { contentDescription = description },
-        horizontalArrangement = Arrangement.spacedBy(5.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         program.weeks.forEach { week ->
             Row(Modifier.weight(week.size.toFloat()).fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -193,7 +193,7 @@ fun ProgramWall(
 @Composable
 private fun WallCell(item: ProgramItem, isNext: Boolean, onClick: (() -> Unit)?, modifier: Modifier = Modifier, fill: Float? = null) {
     val plan = rememberPlan(item)
-    val shape = RoundedCornerShape(9.dp)
+    val shape = RoundedCornerShape(8.dp)
     val state = stringResource(
         when {
             item.done -> R.string.program_cell_done
@@ -213,7 +213,7 @@ private fun WallCell(item: ProgramItem, isNext: Boolean, onClick: (() -> Unit)?,
             .semantics { contentDescription = description },
     ) {
         if (plan != null) {
-            val inset = Modifier.fillMaxSize().padding(horizontal = 6.dp, vertical = 7.dp)
+            val inset = Modifier.fillMaxSize().padding(8.dp)
             if (fill != null) {
                 BeltProfile(plan, inset, tint = MaterialTheme.colorScheme.outlineVariant)
                 BeltProfile(
@@ -335,7 +335,7 @@ private fun CalendarDay(
     onClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
-    val shape = RoundedCornerShape(9.dp)
+    val shape = RoundedCornerShape(8.dp)
     val isToday = date == today
     Column(
         modifier

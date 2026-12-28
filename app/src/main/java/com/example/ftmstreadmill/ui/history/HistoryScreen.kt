@@ -17,8 +17,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -148,8 +148,7 @@ private fun WeekCard(state: HistoryUiState) {
                 Text("${week.sessions}/$goal", style = Numerals.body)
             }
             Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.this_week), style = MaterialTheme.typography.titleMedium)
-                Text(ringLabel, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.workouts_this_week), style = MaterialTheme.typography.titleMedium)
                 Text(
                     stringResource(
                         R.string.week_totals,
@@ -183,7 +182,8 @@ private fun TrendsCard(state: HistoryUiState) {
     val periods = if (byMonth) state.monthTotals else state.weeks
     val values = periods.map { if (byTime) it.activeSec / 3600.0 else it.distanceMeters / if (imperial) 1609.344 else 1000.0 }
     val max = (values.maxOrNull() ?: 0.0).let { if (it <= 0.0) 1.0 else kotlin.math.ceil(it) }
-    val bar = MaterialTheme.colorScheme.surfaceContainerHighest
+    // Quieter than the current period, but still about 3:1 against the card.
+    val bar = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f)
     val current = MaterialTheme.colorScheme.onSurface
     val grid = MaterialTheme.colorScheme.outlineVariant
     val labelFormat = remember(byMonth) { DateTimeFormatter.ofPattern(if (byMonth) "MMM" else "MMM d") }
@@ -201,7 +201,7 @@ private fun TrendsCard(state: HistoryUiState) {
                 Toggle(stringResource(R.string.weeks), stringResource(R.string.months), byMonth, { byMonth = it }, Modifier.weight(1f))
             }
             Row {
-                Text(WorkoutFormat.incline(max), style = Numerals.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("${WorkoutFormat.incline(max)} ${if (byTime) stringResource(R.string.unit_hr) else unit}", style = Numerals.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Canvas(Modifier.fillMaxWidth().height(120.dp).semantics { contentDescription = description }) {
                 val slot = size.width / values.size.coerceAtLeast(1)
@@ -285,6 +285,8 @@ private fun RecordsCard(state: HistoryUiState) {
 
 @Composable
 private fun SessionRow(session: Session, imperial: Boolean, programRun: ProgramRunLabel?, onClick: () -> Unit) {
+    // Program workouts are often named after the program ("Couch to 5k week 3"); say each part once.
+    val namedAfterProgram = programRun != null && session.workoutName.startsWith(programRun.programName, ignoreCase = true)
     androidx.compose.material3.Card(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
@@ -293,18 +295,16 @@ private fun SessionRow(session: Session, imperial: Boolean, programRun: ProgramR
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    session.workoutName,
+                    if (namedAfterProgram) programRun.programName else session.workoutName,
                     style = MaterialTheme.typography.titleMedium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
-                Badge(
-                    stringResource(if (session.completed) R.string.completed else R.string.ended_early),
-                    emphasized = session.completed,
-                )
+                // Most workouts are completed, so only the exceptions are marked.
+                if (!session.completed) Badge(stringResource(R.string.ended_early))
             }
-            programRun?.let { ProgramRunLine(it) }
+            programRun?.let { ProgramRunLine(it, showProgram = !namedAfterProgram) }
             Text(formatDateTime(session.startedAt), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(
                 listOfNotNull(
@@ -318,18 +318,18 @@ private fun SessionRow(session: Session, imperial: Boolean, programRun: ProgramR
     }
 }
 
-/** "Couch to 5k: Week 5, run 3" for a session that was a program run. */
+/** "Couch to 5k: Week 5, run 3" for a session that was a program run; without [showProgram], "Week 5, run 3". */
 @Composable
-private fun ProgramRunLine(run: ProgramRunLabel) {
+private fun ProgramRunLine(run: ProgramRunLabel, showProgram: Boolean = true) {
     val name = stringResource(
         if (run.isRepeat) R.string.program_run_name_again else R.string.program_run_name,
         run.displayWeek,
         run.position + 1,
     )
     Text(
-        stringResource(R.string.history_program_run, run.programName, name),
+        if (showProgram) stringResource(R.string.history_program_run, run.programName, name) else name,
         style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.primary,
+        color = MaterialTheme.colorScheme.onSurface,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
     )
@@ -399,7 +399,7 @@ fun SessionDetailScreen(sessionId: Long, onBack: () -> Unit, onStarted: () -> Un
                         Icon(Icons.Outlined.Share, stringResource(R.string.export_or_share))
                     }
                     IconButton(onClick = { viewModel.delete(deletedText, onBack) }, enabled = state.session != null) {
-                        Icon(Icons.Default.Delete, stringResource(R.string.delete))
+                        Icon(Icons.Outlined.Delete, stringResource(R.string.delete))
                     }
                 },
             )

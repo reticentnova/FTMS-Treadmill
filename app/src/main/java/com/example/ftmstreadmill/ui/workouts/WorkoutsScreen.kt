@@ -182,7 +182,8 @@ fun WorkoutsScreen(
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
             SearchField(state.query, viewModel::setQuery, Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp))
-            Row(Modifier.padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            // Without Sort, the toggle ends where the cards do.
+            Row(Modifier.padding(start = 16.dp, end = if (state.showPresets) 16.dp else 8.dp, top = 8.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             SegmentedToggle(
                 listOf(false to stringResource(R.string.my_workouts_count, state.saved.size), true to stringResource(R.string.presets)),
                 state.showPresets,
@@ -453,7 +454,7 @@ private fun RecentRow(recent: List<SavedWorkout>, onOpen: (Long) -> Unit) {
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        BeltProfile(plan, Modifier.fillMaxWidth().padding(top = 8.dp).height(30.dp))
+                        BeltProfile(plan, Modifier.fillMaxWidth().padding(top = 8.dp).height(32.dp))
                     }
                 }
             }
