@@ -75,7 +75,7 @@ class WorkoutRepository @Inject constructor(
 
     /** Parses [text] and adds every workout in it. Returns the number imported. */
     suspend fun import(text: String): Int {
-        val workouts = withContext(Dispatchers.Default) { WorkoutJson.decode(text) }
+        val workouts = withContext(Dispatchers.Default) { WorkoutJson.decodeFile(text) }
         workouts.forEach { saveCopy(it) }
         return workouts.size
     }

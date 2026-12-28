@@ -44,12 +44,18 @@ object WorkoutJson {
         else json.encodeToString(WorkoutCollection.serializer(), WorkoutCollection(workouts))
 
     /** Decodes and validates. Throws [WorkoutFormatException] with a readable message. */
-    fun decode(text: String): List<Workout> {
+    fun decode(text: String): List<Workout> = decode(text, budget = null)
+
+    /** [decode] for a file the user opened, which is refused when it's too big to save. */
+    fun decodeFile(text: String): List<Workout> = decode(text, FileBudget("This file is too big to open."))
+
+    private fun decode(text: String, budget: FileBudget?): List<Workout> {
         val root = try {
             json.parseToJsonElement(text)
         } catch (e: SerializationException) {
             throw WorkoutFormatException("This file is not valid JSON. ${e.cleanMessage()}")
         }
+        budget?.checkText(root)
         val elements: List<JsonElement> = when {
             root is JsonArray -> root
             root is JsonObject && "workouts" in root && "name" !in root ->
@@ -68,6 +74,7 @@ object WorkoutJson {
                 throw WorkoutFormatException("$label: ${e.message}")
             }
             validate(workout)
+            budget?.add(workout)
             workout
         }
     }
