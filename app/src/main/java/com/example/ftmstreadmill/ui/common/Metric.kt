@@ -10,6 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import com.example.ftmstreadmill.ui.theme.Numerals
@@ -46,7 +47,8 @@ fun MetricValue(
 
 /**
  * A large readout: label in its meaning color, the number at display size, the unit underneath. Used for speed and
- * incline on the Treadmill tab and in glanceable mode.
+ * incline on the Treadmill tab and in glanceable mode. [numberModifier] and [onNumberLayout]
+ * let a number roll in.
  */
 @Composable
 fun Readout(
@@ -56,13 +58,15 @@ fun Readout(
     color: Color,
     modifier: Modifier = Modifier,
     style: TextStyle = Numerals.display,
+    numberModifier: Modifier = Modifier,
+    onNumberLayout: ((TextLayoutResult) -> Unit)? = null,
 ) {
     Column(
         modifier.clearAndSetSemantics { contentDescription = listOfNotNull(label, value, unit).joinToString(" ") },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         if (label != null) Text(label, style = MaterialTheme.typography.titleSmall, color = color)
-        Text(value, style = style, color = color, maxLines = 1)
+        Text(value, style = style, color = color, maxLines = 1, modifier = numberModifier, onTextLayout = onNumberLayout)
         Text(unit, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

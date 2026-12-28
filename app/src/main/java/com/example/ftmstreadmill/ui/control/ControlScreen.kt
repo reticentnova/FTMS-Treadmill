@@ -35,7 +35,6 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -109,6 +108,7 @@ fun ControlScreen(
     val today by todayViewModel.uiState.collectAsStateWithLifecycle()
     // This tab stays underneath the others, so it only ever opens with the app.
     val entrance = rememberEntrance(ready = today.program != null, delayMs = SPLASH_MS)
+    val firstNumbers = rememberFirstNumbers(state.connection)
     var moveItemId by rememberSaveable { mutableStateOf<Long?>(null) }
     val scope = rememberCoroutineScope()
     val runState by justRun.runState.collectAsStateWithLifecycle()
@@ -254,6 +254,7 @@ fun ControlScreen(
                 if (state.isReady) {
                     ConnectedContent(
                         state = state,
+                        firstNumbers = firstNumbers,
                         onSpeedStep = viewModel::adjustSpeed,
                         onSpeedPick = { viewModel.setSpeed(it) },
                         onInclineStep = viewModel::adjustIncline,
@@ -266,7 +267,7 @@ fun ControlScreen(
                         onStop = viewModel::stop,
                     )
                 } else {
-                    DisconnectedContent(imperial = state.settings.useImperialUnits, onBrowseWorkouts = onBrowseWorkouts)
+                    DisconnectedContent(state.settings.useImperialUnits, firstNumbers, onBrowseWorkouts = onBrowseWorkouts)
                 }
             }
         }
@@ -428,18 +429,12 @@ private fun ConnectionCard(
     onEnableBluetooth: () -> Unit,
 ) {
     val connection = state.connection
-    val busy = connection is ConnectionState.Connecting ||
-        connection is ConnectionState.Initializing ||
-        connection is ConnectionState.Reconnecting
+    val busy = connection.isConnecting
     val lastName = state.settings.lastDevice?.let { it.name ?: stringResource(R.string.unknown_device) }
     Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = MaterialTheme.shapes.medium) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (busy) {
-                    CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                } else {
-                    Box(Modifier.size(10.dp).background(MaterialTheme.colorScheme.outline, CircleShape))
-                }
+                ConnectionDot(connecting = busy)
                 Column(Modifier.padding(start = 12.dp)) {
                     Text(connectionLabel(connection), style = MaterialTheme.typography.titleMedium)
                     if (lastName != null) {
@@ -499,10 +494,16 @@ private fun NotificationCard(onAllow: () -> Unit, onNotNow: () -> Unit) {
 }
 
 @Composable
-private fun androidx.compose.foundation.layout.ColumnScope.DisconnectedContent(imperial: Boolean, onBrowseWorkouts: () -> Unit) {
+private fun androidx.compose.foundation.layout.ColumnScope.DisconnectedContent(imperial: Boolean, firstNumbers: FirstNumbers, onBrowseWorkouts: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(top = 16.dp)) {
-        Readout(stringResource(R.string.metric_speed), "–", speedUnitLabel(imperial), Ftms.colors.speed.copy(alpha = 0.5f), Modifier.weight(1f))
-        Readout(stringResource(R.string.metric_incline), "–", stringResource(R.string.unit_percent), Ftms.colors.incline.copy(alpha = 0.5f), Modifier.weight(1f))
+        Readout(
+            stringResource(R.string.metric_speed), "–", speedUnitLabel(imperial), Ftms.colors.speed.copy(alpha = DASH_ALPHA), Modifier.weight(1f),
+            onNumberLayout = firstNumbers.speed::onTextLayout,
+        )
+        Readout(
+            stringResource(R.string.metric_incline), "–", stringResource(R.string.unit_percent), Ftms.colors.incline.copy(alpha = DASH_ALPHA), Modifier.weight(1f),
+            onNumberLayout = firstNumbers.incline::onTextLayout,
+        )
     }
     Text(
         stringResource(R.string.control_empty),
@@ -519,6 +520,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.DisconnectedContent(i
 @Composable
 private fun ConnectedContent(
     state: ControlUiState,
+    firstNumbers: FirstNumbers,
     onSpeedStep: (Int) -> Unit,
     onSpeedPick: (Double) -> Unit,
     onInclineStep: (Int) -> Unit,
@@ -537,9 +539,12 @@ private fun ConnectedContent(
     val inclineLabel = stringResource(R.string.metric_incline)
     val speedUnit = speedUnitLabel(imperial)
 
+    // Only for the moment the dashes make way; the numbers themselves are always the latest.
+    val speedRoll = firstNumbers.speed.run { Modifier.rolling(Ftms.colors.speed.copy(alpha = DASH_ALPHA)) }
+    val inclineRoll = firstNumbers.incline.run { Modifier.rolling(Ftms.colors.incline.copy(alpha = DASH_ALPHA)) }
     Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
-        Readout(speedLabel, Units.formatSpeed(data.speedKmh ?: 0.0, imperial), speedUnit, Ftms.colors.speed, Modifier.weight(1f))
-        Readout(inclineLabel, Units.formatIncline(data.inclinePercent ?: 0.0), stringResource(R.string.unit_percent), Ftms.colors.incline, Modifier.weight(1f))
+        Readout(speedLabel, Units.formatSpeed(data.speedKmh ?: 0.0, imperial), speedUnit, Ftms.colors.speed, Modifier.weight(1f), numberModifier = speedRoll)
+        Readout(inclineLabel, Units.formatIncline(data.inclinePercent ?: 0.0), stringResource(R.string.unit_percent), Ftms.colors.incline, Modifier.weight(1f), numberModifier = inclineRoll)
     }
 
     // Only what this treadmill reports.
