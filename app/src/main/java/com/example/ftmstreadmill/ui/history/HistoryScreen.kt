@@ -19,7 +19,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.History
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -54,8 +53,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.graphics.toArgb
 import com.example.ftmstreadmill.R
 import com.example.ftmstreadmill.data.ProgramRunLabel
+import com.example.ftmstreadmill.ui.common.BeltProfile
+import com.example.ftmstreadmill.ui.common.EmptyBelt
 import com.example.ftmstreadmill.ui.common.SegmentedToggle
 import androidx.compose.foundation.clickable
+import com.example.ftmstreadmill.workout.model.WorkoutPlan
 import kotlinx.coroutines.launch
 import androidx.compose.material.icons.outlined.Share
 import com.example.ftmstreadmill.data.export.ExportFormat
@@ -305,15 +307,25 @@ private fun SessionRow(session: Session, imperial: Boolean, programRun: ProgramR
                 if (!session.completed) Badge(stringResource(R.string.ended_early))
             }
             programRun?.let { ProgramRunLine(it, showProgram = !namedAfterProgram) }
-            Text(formatDateTime(session.startedAt), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(
-                listOfNotNull(
-                    Units.formatDuration(session.activeSec),
-                    session.distanceMeters?.let { "${Units.formatDistance(it, imperial)} ${distanceUnitLabel(imperial)}" },
-                    session.kcal?.let { "$it ${stringResource(R.string.unit_kcal)}" },
-                ).joinToString("   "),
-                style = Numerals.body,
-            )
+            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(formatDateTime(session.startedAt), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        listOfNotNull(
+                            Units.formatDuration(session.activeSec),
+                            session.distanceMeters?.let { "${Units.formatDistance(it, imperial)} ${distanceUnitLabel(imperial)}" },
+                            session.kcal?.let { "$it ${stringResource(R.string.unit_kcal)}" },
+                        ).joinToString("   "),
+                        style = Numerals.body,
+                    )
+                }
+                val plan = remember(session) { session.workout?.let(WorkoutPlan::of) }
+                plan?.let {
+                    // A workout that ended early fades after the point it reached.
+                    val reached = if (session.completed) null else session.activeSec.toFloat() / it.totalSec.coerceAtLeast(1)
+                    BeltProfile(it, Modifier.size(width = 112.dp, height = 40.dp), progress = reached)
+                }
+            }
         }
     }
 }
@@ -342,8 +354,8 @@ private fun EmptyHistory(modifier: Modifier, onBrowseWorkouts: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Icon(Icons.Outlined.History, contentDescription = null, modifier = Modifier.size(64.dp), tint = MaterialTheme.colorScheme.primary)
-        Spacer(Modifier.height(16.dp))
+        EmptyBelt()
+        Spacer(Modifier.height(24.dp))
         Text(stringResource(R.string.empty_history_title), style = MaterialTheme.typography.titleLarge)
         Spacer(Modifier.height(8.dp))
         Text(
