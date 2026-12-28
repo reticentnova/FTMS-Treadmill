@@ -5,6 +5,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -28,6 +29,7 @@ import com.example.ftmstreadmill.workout.model.WorkoutPlan
  *
  * With [progress] (0..1) the part already run is solid and the rest faded, with a marker at "now".
  * [actualSpeedsKmh] draws each segment's average speed as a line across its block, for history.
+ * With an [entrance] the blocks grow in when the screen opens; without one they are simply there.
  */
 @Composable
 fun BeltProfile(
@@ -38,17 +40,18 @@ fun BeltProfile(
     description: String? = null,
     /** Draws every block in this one color, e.g. gray for a program run not reached yet. */
     tint: androidx.compose.ui.graphics.Color? = null,
+    entrance: Entrance? = null,
 ) {
     val colors = Ftms.colors.let { if (tint != null) it.copy(speed = tint, incline = tint) else it }
     val marker = MaterialTheme.colorScheme.onSurface
     val total = plan.totalSec.coerceAtLeast(1)
     val maxSpeed = maxOf(plan.maxSpeedKmh, actualSpeedsKmh.filterNotNull().maxOrNull() ?: 0.0, MIN_SCALE_KMH)
     val maxIncline = maxOf(plan.maxInclinePercent, MIN_SCALE_INCLINE)
+    val blocks = remember(plan) { plan.segments.map { Block(it.durationSec.toFloat(), it.speedKmh, it.inclinePercent) } }
 
     Canvas(modifier.semantics { if (description != null) contentDescription = description }) {
-        val blocks = plan.segments.map { Block(it.durationSec.toFloat(), it.speedKmh, it.inclinePercent) }
         val done = progress?.coerceIn(0f, 1f)?.let { size.width * it }
-        drawBelt(blocks, total.toFloat(), maxSpeed, maxIncline, colors, x0 = 0f, scale = size.width / total, doneX = done)
+        drawBelt(blocks, total.toFloat(), maxSpeed, maxIncline, colors, x0 = 0f, scale = size.width / total, doneX = done, entrance = entrance)
         // A session can have more segments than its saved workout (an added warmup or cooldown); the lines would
         // land on the wrong blocks, so draw them only when the two line up.
         if (actualSpeedsKmh.size == plan.segments.size) actualSpeedsKmh.forEachIndexed { i, actual ->
@@ -89,7 +92,7 @@ internal data class Block(val seconds: Float, val speedKmh: Double, val inclineP
 
 /**
  * Draws [blocks] from [x0], [scale] pixels per second. Everything left of [doneX] is solid and the rest faded;
- * with a null [doneX] it is all solid.
+ * with a null [doneX] it is all solid. Each block is as tall as [entrance] has it at that point.
  */
 internal fun DrawScope.drawBelt(
     blocks: List<Block>,
@@ -100,6 +103,7 @@ internal fun DrawScope.drawBelt(
     x0: Float,
     scale: Float,
     doneX: Float?,
+    entrance: Entrance? = null,
 ) {
     val gap = 1.5.dp.toPx()
     val radius = CornerRadius(2.dp.toPx())
@@ -107,9 +111,10 @@ internal fun DrawScope.drawBelt(
     blocks.forEach { b ->
         val w = (b.seconds * scale - gap).coerceAtLeast(1f)
         if (x + w >= 0f && x <= size.width) {
-            val incH = inclineHeight(b.inclinePercent, maxIncline)
-            val spH = speedHeight(b.speedKmh, maxSpeed)
-            val lift = if (incH > 0f) gap else 0f
+            val grown = entrance?.at((x / size.width).coerceIn(0f, 1f)) ?: 1f
+            val incH = inclineHeight(b.inclinePercent, maxIncline) * grown
+            val spH = speedHeight(b.speedKmh, maxSpeed) * grown
+            val lift = if (incH > 0f) gap * grown else 0f
             fun draw(alpha: Float, from: Float, width: Float) {
                 if (incH > 0f) drawRoundRect(colors.incline.copy(alpha = alpha), Offset(from, size.height - incH), Size(width, incH), radius)
                 drawRoundRect(colors.speed.copy(alpha = alpha), Offset(from, size.height - incH - lift - spH), Size(width, spH), radius)

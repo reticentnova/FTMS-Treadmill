@@ -59,6 +59,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.ftmstreadmill.R
 import com.example.ftmstreadmill.ui.common.EmptyBelt
+import com.example.ftmstreadmill.ui.common.Entrance
 import com.example.ftmstreadmill.ui.common.SegmentedToggle
 import com.example.ftmstreadmill.data.SavedWorkout
 import androidx.compose.ui.semantics.contentDescription
@@ -73,6 +74,7 @@ import com.example.ftmstreadmill.ui.common.BeltProfile
 import com.example.ftmstreadmill.ui.common.Units
 import com.example.ftmstreadmill.ui.common.WorkoutFormat
 import com.example.ftmstreadmill.ui.common.distanceUnitLabel
+import com.example.ftmstreadmill.ui.common.rememberEntrance
 import com.example.ftmstreadmill.ui.nav.showImport
 import com.example.ftmstreadmill.workout.io.WorkoutJson
 import com.example.ftmstreadmill.workout.model.Workout
@@ -96,6 +98,7 @@ fun WorkoutsScreen(
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
+    val entrance = rememberEntrance(ready = !state.loading)
 
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let(viewModel::import)
@@ -194,6 +197,7 @@ fun WorkoutsScreen(
                             workout = preset.workout,
                             imperial = state.imperial,
                             onClick = { onOpenPreset(preset.id) },
+                            entrance = entrance,
                             menu = { close ->
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.add_to_my_workouts)) },
@@ -219,7 +223,7 @@ fun WorkoutsScreen(
                 else -> WorkoutList {
                     if (state.query.isBlank() && state.recent.isNotEmpty()) {
                         item(key = "recent") {
-                            RecentRow(state.recent, onOpen = onOpenSaved)
+                            RecentRow(state.recent, entrance, onOpen = onOpenSaved)
                         }
                         item(key = "all") {
                             Text(stringResource(R.string.all_workouts), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp))
@@ -230,6 +234,7 @@ fun WorkoutsScreen(
                             workout = item.workout,
                             imperial = state.imperial,
                             onClick = { onOpenSaved(item.id) },
+                            entrance = entrance,
                             favorite = item.favorite,
                             onFavorite = { viewModel.toggleFavorite(item) },
                             menu = { close ->
@@ -291,6 +296,7 @@ fun WorkoutCard(
     menu: @Composable (close: () -> Unit) -> Unit,
     favorite: Boolean? = null,
     onFavorite: () -> Unit = {},
+    entrance: Entrance? = null,
 ) {
     val plan = remember(workout) { WorkoutPlan.of(workout) }
     androidx.compose.material3.Card(
@@ -333,7 +339,7 @@ fun WorkoutCard(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                BeltProfile(plan, Modifier.fillMaxWidth().height(44.dp))
+                BeltProfile(plan, Modifier.fillMaxWidth().height(44.dp), entrance = entrance)
                 Text(workoutStats(plan, imperial), style = MaterialTheme.typography.labelLarge)
             }
         }
@@ -425,7 +431,7 @@ private fun SortButton(sort: LibrarySort, onSort: (LibrarySort) -> Unit) {
 
 /** Workouts run before, as small cards in a horizontal row. */
 @Composable
-private fun RecentRow(recent: List<SavedWorkout>, onOpen: (Long) -> Unit) {
+private fun RecentRow(recent: List<SavedWorkout>, entrance: Entrance, onOpen: (Long) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(stringResource(R.string.recently_used), style = MaterialTheme.typography.titleSmall)
         androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -443,7 +449,7 @@ private fun RecentRow(recent: List<SavedWorkout>, onOpen: (Long) -> Unit) {
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        BeltProfile(plan, Modifier.fillMaxWidth().padding(top = 8.dp).height(32.dp))
+                        BeltProfile(plan, Modifier.fillMaxWidth().padding(top = 8.dp).height(32.dp), entrance = entrance)
                     }
                 }
             }

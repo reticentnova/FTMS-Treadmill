@@ -3,13 +3,13 @@ package com.example.ftmstreadmill.ui.nav
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -28,15 +28,15 @@ import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import androidx.navigationevent.NavigationEventDispatcher
 import androidx.navigationevent.NavigationEventTransitionState
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
+import com.example.ftmstreadmill.ui.common.LocalScreenOpening
+import com.example.ftmstreadmill.ui.common.MOVE_MS
+import com.example.ftmstreadmill.ui.common.Settle
 
 /** NavDisplay's own transition does nothing; [cardMotion] draws all the movement. */
 internal val NoNavTransition = EnterTransition.None togetherWith ExitTransition.None
 
-private const val TAP_MS = 240
-
 /** A back swipe from end to end. Letting go plays only what's left of it. */
 private const val SWIPE_MS = 280
-private val Settle = CubicBezierEasing(0.2f, 0f, 0f, 1f)
 
 private const val CARD_SCALE = 0.9f
 private const val DIM = 0.5f
@@ -61,6 +61,9 @@ internal fun cardMotion(navigator: Navigator, routeOf: (contentKey: Any) -> NavK
     var isCard by remember { mutableStateOf(false) }
     if (route == navigator.card) isCard = true else if (settled) isCard = false
 
+    // Decided once: a screen that Back brings into view is not opening, even after it becomes the card at rest.
+    val opening = remember { route == navigator.card }
+
     val dispatcher = LocalNavigationEventDispatcherOwner.current?.navigationEventDispatcher
     // 0 is in place, 1 is gone. Read only while drawing, so moving a screen never recomposes it.
     val away = transition.animateFloat(
@@ -69,7 +72,7 @@ internal fun cardMotion(navigator: Navigator, routeOf: (contentKey: Any) -> NavK
             if (dispatcher?.isSwiping() == true) {
                 tween(SWIPE_MS, easing = LinearEasing)
             } else {
-                tween(TAP_MS, easing = Settle)
+                tween(MOVE_MS, easing = Settle)
             }
         },
         label = "away",
@@ -96,7 +99,7 @@ internal fun cardMotion(navigator: Navigator, routeOf: (contentKey: Any) -> NavK
                 drawContent()
                 if (!isCard) dim(away.value)
             },
-    ) { entry.Content() }
+    ) { CompositionLocalProvider(LocalScreenOpening provides opening) { entry.Content() } }
 }
 
 /** How solid the card is on the rest of its way out, from [heldAt], where the finger let go (0 for a tap), to 1. */

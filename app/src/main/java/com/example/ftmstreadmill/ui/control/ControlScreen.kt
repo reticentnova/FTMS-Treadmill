@@ -72,6 +72,7 @@ import com.example.ftmstreadmill.data.ConnectionState
 import com.example.ftmstreadmill.ui.common.Measure
 import com.example.ftmstreadmill.ui.common.MetricValue
 import com.example.ftmstreadmill.ui.common.Readout
+import com.example.ftmstreadmill.ui.common.SPLASH_MS
 import com.example.ftmstreadmill.ui.common.SettingsAction
 import com.example.ftmstreadmill.ui.common.ShortcutChips
 import com.example.ftmstreadmill.ui.common.StopBeltButton
@@ -79,6 +80,7 @@ import com.example.ftmstreadmill.ui.common.TargetStepper
 import com.example.ftmstreadmill.ui.common.Units
 import com.example.ftmstreadmill.ui.common.WorkoutFormat
 import com.example.ftmstreadmill.ui.common.distanceUnitLabel
+import com.example.ftmstreadmill.ui.common.rememberEntrance
 import com.example.ftmstreadmill.ui.common.speedUnitLabel
 import com.example.ftmstreadmill.ui.theme.Ftms
 import com.example.ftmstreadmill.ui.theme.PrimaryButtonShape
@@ -105,6 +107,8 @@ fun ControlScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val today by todayViewModel.uiState.collectAsStateWithLifecycle()
+    // This tab stays underneath the others, so it only ever opens with the app.
+    val entrance = rememberEntrance(ready = today.program != null, delayMs = SPLASH_MS)
     var moveItemId by rememberSaveable { mutableStateOf<Long?>(null) }
     val scope = rememberCoroutineScope()
     val runState by justRun.runState.collectAsStateWithLifecycle()
@@ -202,6 +206,7 @@ fun ControlScreen(
                         onNotToday = { moveItemId = it.id },
                         onRunEarly = { todayViewModel.move(it, today.today) },
                         onDismissFinish = { todayViewModel.dismissFinish(it.id) },
+                        entrance = entrance,
                     )
                 }
 

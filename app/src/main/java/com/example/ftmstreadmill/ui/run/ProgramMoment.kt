@@ -38,7 +38,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -49,6 +48,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.ftmstreadmill.R
 import com.example.ftmstreadmill.ui.common.Units
 import com.example.ftmstreadmill.ui.common.distanceUnitLabel
+import com.example.ftmstreadmill.ui.common.rememberAnimationsOn
 import com.example.ftmstreadmill.ui.programs.ProgramRuler
 import com.example.ftmstreadmill.ui.programs.ProgramWall
 import com.example.ftmstreadmill.ui.programs.formatMinuteOfDay
@@ -98,10 +98,7 @@ fun ProgramMoment(
         return
     }
 
-    val context = LocalContext.current
-    val animationsOn = remember {
-        android.provider.Settings.Global.getFloat(context.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f
-    }
+    val animationsOn = rememberAnimationsOn()
     val fill = remember { Animatable(0f) }
     LaunchedEffect(item.done) {
         if (!item.done) return@LaunchedEffect
