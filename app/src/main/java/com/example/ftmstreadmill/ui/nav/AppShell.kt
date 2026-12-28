@@ -156,7 +156,9 @@ fun AppShell(appViewModel: AppViewModel) {
                         transitionSpec = { NoNavTransition },
                         popTransitionSpec = { NoNavTransition },
                         predictivePopTransitionSpec = { NoNavTransition },
-                        entryProvider = entryProvider<NavKey> {
+                        // Kept, because a pane's metadata only equals itself: with new entries, letting go of a back swipe to
+                        // Workouts or History looks like going to another screen, and the closing one vanishes at once.
+                        entryProvider = remember(navigator) { entryProvider<NavKey> {
                             entry<Route.Control> { ControlScreen(onOpenSettings = { navigator.push(Route.Settings) }, onBrowseWorkouts = { navigator.selectTab(Route.Workouts) }, onOpenRun = navigator::openRun) }
                             entry<Route.Workouts>(metadata = ListDetailSceneStrategy.listPane()) {
                                 WorkoutsScreen(
@@ -226,7 +228,7 @@ fun AppShell(appViewModel: AppViewModel) {
                                 )
                             }
                             entry<Route.Settings> { SettingsScreen(onBack = navigator::back) }
-                        }.let { provide -> { key -> provide(key).also { routes[it.contentKey] = key } } },
+                        }.let { provide -> { key -> provide(key).also { routes[it.contentKey] = key } } } },
                     )
                 }
                 if (showNavigation && runState !is WorkoutRunState.Idle) {
