@@ -105,36 +105,47 @@ internal fun DrawScope.drawBelt(
     doneX: Float?,
     entrance: Entrance? = null,
 ) {
-    val gap = 1.5.dp.toPx()
-    val radius = CornerRadius(2.dp.toPx())
     var x = x0
     blocks.forEachIndexed { i, b ->
-        val w = (b.seconds * scale - gap).coerceAtLeast(1f)
-        if (x + w >= 0f && x <= size.width) {
-            val grown = entrance?.block(i, blocks.size) ?: 1f
-            val incH = inclineHeight(b.inclinePercent, maxIncline) * grown
-            val spH = speedHeight(b.speedKmh, maxSpeed) * grown
-            val lift = if (incH > 0f) gap * grown else 0f
-            fun draw(alpha: Float, from: Float, width: Float) {
-                if (incH > 0f) drawRoundRect(colors.incline.copy(alpha = alpha), Offset(from, size.height - incH), Size(width, incH), radius)
-                drawRoundRect(colors.speed.copy(alpha = alpha), Offset(from, size.height - incH - lift - spH), Size(width, spH), radius)
-            }
-            if (doneX == null) {
-                draw(1f, x, w)
-            } else {
-                draw(FADED, x, w)
-                val doneW = (doneX - x).coerceIn(0f, w)
-                if (doneW > 0f) draw(1f, x, doneW)
-            }
-        }
-        x += b.seconds * scale
+        val width = b.seconds * scale
+        val grown = entrance?.block(i, blocks.size) ?: 1f
+        drawBlock(x, width, inclineHeight(b.inclinePercent, maxIncline) * grown, speedHeight(b.speedKmh, maxSpeed) * grown, colors, doneX, grown)
+        x += width
     }
 }
 
-private fun DrawScope.inclineHeight(incline: Double, maxIncline: Double): Float =
+/** One block from [x], [width] wide with the gap after it: the incline base with the speed block on top. */
+internal fun DrawScope.drawBlock(
+    x: Float,
+    width: Float,
+    inclineHeight: Float,
+    speedHeight: Float,
+    colors: FtmsColors,
+    doneX: Float? = null,
+    grown: Float = 1f,
+) {
+    val gap = 1.5.dp.toPx()
+    val radius = CornerRadius(2.dp.toPx())
+    val w = (width - gap).coerceAtLeast(1f)
+    if (x + w < 0f || x > size.width) return
+    val lift = if (inclineHeight > 0f) gap * grown else 0f
+    fun draw(alpha: Float, width: Float) {
+        if (inclineHeight > 0f) drawRoundRect(colors.incline.copy(alpha = alpha), Offset(x, size.height - inclineHeight), Size(width, inclineHeight), radius)
+        drawRoundRect(colors.speed.copy(alpha = alpha), Offset(x, size.height - inclineHeight - lift - speedHeight), Size(width, speedHeight), radius)
+    }
+    if (doneX == null) {
+        draw(1f, w)
+    } else {
+        draw(FADED, w)
+        val doneW = (doneX - x).coerceIn(0f, w)
+        if (doneW > 0f) draw(1f, doneW)
+    }
+}
+
+internal fun DrawScope.inclineHeight(incline: Double, maxIncline: Double): Float =
     (size.height * INCLINE_SHARE * (incline / maxIncline).toFloat().coerceIn(0f, 1f))
 
-private fun DrawScope.speedHeight(speed: Double, maxSpeed: Double): Float =
+internal fun DrawScope.speedHeight(speed: Double, maxSpeed: Double): Float =
     size.height * (1 - INCLINE_SHARE) * (MIN_BAR + (1 - MIN_BAR) * (speed / maxSpeed).toFloat().coerceIn(0f, 1f)) - 2.dp.toPx()
 
 internal fun DrawScope.drawPlayhead(x: Float, color: androidx.compose.ui.graphics.Color) {

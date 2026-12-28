@@ -64,7 +64,8 @@ import kotlinx.coroutines.launch
 
 /**
  * A labelled value with large − / + buttons that repeat while held. Tapping the value itself opens
- * [onEdit] for typing an exact number, which is faster than tapping for big changes.
+ * [onEdit] for typing an exact number, which is faster than tapping for big changes. With [amount], the number behind
+ * [value], the value rolls up or down when it changes.
  */
 @Composable
 fun ValueStepper(
@@ -78,8 +79,10 @@ fun ValueStepper(
     enabled: Boolean = true,
     compact: Boolean = false,
     showLabel: Boolean = true,
+    amount: Double? = null,
 ) {
     val buttonSize = if (compact) 44.dp else 52.dp
+    val roll = amount?.let { rememberRoll(it) }
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         if (showLabel) {
             Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -104,6 +107,8 @@ fun ValueStepper(
                         value,
                         style = if (compact) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineMedium,
                         fontWeight = FontWeight.SemiBold,
+                        onTextLayout = roll?.let { it::onTextLayout },
+                        modifier = roll?.run { Modifier.rolling(LocalContentColor.current) } ?: Modifier,
                     )
                     if (unit.isNotEmpty()) {
                         Text(
