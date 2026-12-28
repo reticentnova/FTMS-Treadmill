@@ -73,6 +73,15 @@ object ProgramScheduler {
         return reflow(items, runDays, from, startWith = keep)
     }
 
+    /**
+     * For making a program active: with no run done and the first run's date already passed, plans it again from
+     * [today], so a program that waited before it was started isn't behind on day one. Otherwise changes nothing.
+     */
+    fun replanUnstarted(items: List<ProgramItem>, runDays: RunDays, today: LocalDate): List<ProgramItem> {
+        val first = items.sortedWith(order).firstOrNull()?.plannedDate
+        return if (items.none { it.done } && first != null && first < today) reflow(items, runDays, today) else items
+    }
+
     fun progress(items: List<ProgramItem>, today: LocalDate): ProgramProgress {
         val sorted = items.sortedWith(order)
         val next = sorted.firstOrNull { !it.done }

@@ -144,10 +144,14 @@ class ProgramRepository @Inject constructor(
         return name
     }
 
-    /** Makes [id] the active program and pauses the one that was active. */
+    /** Makes [id] the active program and pauses the one that was active. One not started yet starts from today. */
     suspend fun activate(id: Long) = db.withTransaction {
-        val program = dao.get(id)?.program ?: return@withTransaction
+        val stored = dao.get(id) ?: return@withTransaction
+        val program = stored.program
         if (program.status == ProgramStatus.FINISHED.name) return@withTransaction
+        val items = stored.items.mapNotNull { it.toItem() }
+        val planned = ProgramScheduler.replanUnstarted(items, RunDays(program.runDays), today())
+        if (planned != items) writeItems(stored, planned)
         dao.updateProgram(program.copy(status = ProgramStatus.ACTIVE.name, updatedAt = clock.wallMs()))
         dao.pauseActiveExcept(id)
     }
