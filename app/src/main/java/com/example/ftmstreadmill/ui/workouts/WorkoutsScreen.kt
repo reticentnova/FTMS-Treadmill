@@ -58,7 +58,6 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -80,9 +79,20 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material.icons.filled.Star
 import com.example.ftmstreadmill.ui.common.BeltProfile
+import com.example.ftmstreadmill.ui.common.FlightPart
+import com.example.ftmstreadmill.ui.common.FlightText
 import com.example.ftmstreadmill.ui.common.Units
 import com.example.ftmstreadmill.ui.common.WorkoutFormat
+import com.example.ftmstreadmill.ui.common.breaksLikeScreen
+import com.example.ftmstreadmill.ui.common.cardControls
 import com.example.ftmstreadmill.ui.common.distanceUnitLabel
+import com.example.ftmstreadmill.ui.common.flightBelt
+import com.example.ftmstreadmill.ui.common.flightEnd
+import com.example.ftmstreadmill.ui.common.floatsOverCards
+import com.example.ftmstreadmill.ui.common.rememberBeltPaint
+import com.example.ftmstreadmill.ui.common.rememberFlightCard
+import com.example.ftmstreadmill.ui.nav.CardPlace
+import com.example.ftmstreadmill.ui.nav.Route
 import com.example.ftmstreadmill.ui.nav.showImport
 import com.example.ftmstreadmill.workout.io.WorkoutJson
 import com.example.ftmstreadmill.workout.model.Workout
@@ -93,8 +103,7 @@ import kotlinx.coroutines.launch
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WorkoutsScreen(
-    onOpenSaved: (Long) -> Unit,
-    onOpenPreset: (String) -> Unit,
+    onOpen: (Route.WorkoutDetail) -> Unit,
     onNewWorkout: () -> Unit,
     onEdit: (Long) -> Unit,
     onOpenSettings: () -> Unit,
@@ -181,6 +190,7 @@ fun WorkoutsScreen(
                 icon = { Icon(Icons.Default.Add, contentDescription = stringResource(R.string.new_workout)) },
                 text = { Text(stringResource(R.string.new_workout)) },
                 expanded = scrollBehavior.state.collapsedFraction < 0.5f,
+                modifier = Modifier.floatsOverCards(),
             )
         },
         snackbarHost = { SnackbarHost(snackbar) },
@@ -204,7 +214,8 @@ fun WorkoutsScreen(
                         WorkoutCard(
                             workout = preset.workout,
                             imperial = state.imperial,
-                            onClick = { onOpenPreset(preset.id) },
+                            opens = Route.WorkoutDetail(presetId = preset.id, openedFrom = CardPlace.LIST),
+                            onOpen = onOpen,
                             entrance = entrance,
                             menu = { close ->
                                 DropdownMenuItem(
@@ -231,7 +242,7 @@ fun WorkoutsScreen(
                 else -> WorkoutList {
                     if (state.query.isBlank() && state.recent.isNotEmpty()) {
                         item(key = "recent") {
-                            RecentRow(state.recent, entrance, onOpen = onOpenSaved)
+                            RecentRow(state.recent, state.imperial, entrance, onOpen)
                         }
                         item(key = "all") {
                             Text(stringResource(R.string.all_workouts), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp))
@@ -241,7 +252,8 @@ fun WorkoutsScreen(
                         WorkoutCard(
                             workout = item.workout,
                             imperial = state.imperial,
-                            onClick = { onOpenSaved(item.id) },
+                            opens = Route.WorkoutDetail(savedId = item.id, openedFrom = CardPlace.LIST),
+                            onOpen = onOpen,
                             entrance = entrance,
                             favorite = item.favorite,
                             onFavorite = { viewModel.toggleFavorite(item) },
@@ -300,7 +312,8 @@ private fun WorkoutList(content: LazyListScope.() -> Unit) {
 fun WorkoutCard(
     workout: Workout,
     imperial: Boolean,
-    onClick: () -> Unit,
+    opens: Route.WorkoutDetail,
+    onOpen: (Route.WorkoutDetail) -> Unit,
     menu: @Composable (close: () -> Unit) -> Unit,
     favorite: Boolean? = null,
     onFavorite: () -> Unit = {},
@@ -308,45 +321,51 @@ fun WorkoutCard(
 ) {
     val plan = remember(workout) { WorkoutPlan.of(workout) }
     val interactions = remember { MutableInteractionSource() }
+    val card = rememberFlightCard(opens, workout, imperial, MaterialTheme.colorScheme.surfaceContainer)
     androidx.compose.material3.Card(
-        onClick = onClick,
+        onClick = { onOpen(opens) },
         interactionSource = interactions,
-        modifier = Modifier.fillMaxWidth().sinkWhenPressed(interactions),
+        modifier = Modifier.fillMaxWidth().flightEnd(card).sinkWhenPressed(interactions, card?.drawnSize),
         colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
     ) {
         Column(Modifier.padding(start = 16.dp, bottom = 16.dp, end = 4.dp, top = 4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
+                FlightText(
                     workout.name,
+                    card,
+                    FlightPart.NAME,
+                    // The padding only shows around two lines; one is as tall as the buttons beside it.
+                    Modifier.weight(1f).padding(top = 8.dp, bottom = 4.dp).breaksLikeScreen(MaterialTheme.typography.titleMedium, MaterialTheme.typography.headlineMedium),
                     style = MaterialTheme.typography.titleMedium,
                     maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    // The padding only shows around two lines; one is as tall as the buttons beside it.
-                    modifier = Modifier.weight(1f).padding(top = 8.dp, bottom = 4.dp),
                 )
-                if (favorite != null) {
-                    FavoriteStar(favorite, stringResource(R.string.favorite_workout, workout.name), onFavorite)
-                }
-                var expanded by remember { mutableStateOf(false) }
-                Box {
-                    IconButton(onClick = { expanded = true }) {
-                        Icon(Icons.Default.MoreVert, stringResource(R.string.workout_options, workout.name))
+                Row(Modifier.cardControls(card)) {
+                    if (favorite != null) {
+                        FavoriteStar(favorite, stringResource(R.string.favorite_workout, workout.name), onFavorite)
                     }
-                    DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) { menu { expanded = false } }
+                    var expanded by remember { mutableStateOf(false) }
+                    Box {
+                        IconButton(onClick = { expanded = true }) {
+                            Icon(Icons.Default.MoreVert, stringResource(R.string.workout_options, workout.name))
+                        }
+                        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) { menu { expanded = false } }
+                    }
                 }
             }
             Column(Modifier.padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 workout.description?.let {
-                    Text(
+                    FlightText(
                         it,
+                        card,
+                        FlightPart.DESCRIPTION,
+                        Modifier.breaksLikeScreen(MaterialTheme.typography.bodyMedium, MaterialTheme.typography.bodyLarge),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
                     )
                 }
-                BeltProfile(plan, Modifier.fillMaxWidth().height(44.dp), entrance = entrance)
-                Text(workoutStats(plan, imperial), style = MaterialTheme.typography.labelLarge)
+                BeltProfile(plan, Modifier.fillMaxWidth().height(44.dp).flightBelt(card, rememberBeltPaint(plan, entrance)), entrance = entrance)
+                FlightText(workoutStats(plan, imperial), card, FlightPart.STATS, style = MaterialTheme.typography.labelLarge)
             }
         }
     }
@@ -480,24 +499,33 @@ private fun SortButton(sort: LibrarySort, onSort: (LibrarySort) -> Unit) {
 
 /** Workouts run before, as small cards in a horizontal row. */
 @Composable
-private fun RecentRow(recent: List<SavedWorkout>, entrance: Entrance, onOpen: (Long) -> Unit) {
+private fun RecentRow(recent: List<SavedWorkout>, imperial: Boolean, entrance: Entrance, onOpen: (Route.WorkoutDetail) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(stringResource(R.string.recently_used), style = MaterialTheme.typography.titleSmall)
         androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             items(recent, key = { it.id }) { item ->
                 val plan = remember(item.workout) { WorkoutPlan.of(item.workout) }
                 val interactions = remember { MutableInteractionSource() }
+                val opens = Route.WorkoutDetail(savedId = item.id, openedFrom = CardPlace.RECENT)
+                val card = rememberFlightCard(opens, item.workout, imperial, MaterialTheme.colorScheme.surfaceContainer)
                 androidx.compose.material3.Card(
-                    onClick = { onOpen(item.id) },
+                    onClick = { onOpen(opens) },
                     interactionSource = interactions,
                     colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-                    modifier = Modifier.width(140.dp).sinkWhenPressed(interactions),
+                    modifier = Modifier.width(140.dp).flightEnd(card).sinkWhenPressed(interactions, card?.drawnSize),
                 ) {
                     Column(Modifier.padding(12.dp)) {
-                        Text(item.workout.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        BeltProfile(plan, Modifier.fillMaxWidth().padding(vertical = 8.dp).height(32.dp), entrance = entrance)
-                        Text(
+                        FlightText(item.workout.name, card, FlightPart.NAME, style = MaterialTheme.typography.titleSmall, maxLines = 1)
+                        BeltProfile(
+                            plan,
+                            Modifier.fillMaxWidth().padding(vertical = 8.dp).height(32.dp).flightBelt(card, rememberBeltPaint(plan, entrance)),
+                            entrance = entrance,
+                        )
+                        // Below the belt, like on the larger cards and the workout's screen, so it never crosses the bars.
+                        FlightText(
                             if (plan.hasOpenSegment) stringResource(R.string.open_ended) else WorkoutFormat.approxDuration(plan.totalSec),
+                            card,
+                            FlightPart.STATS,
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

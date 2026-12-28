@@ -66,6 +66,19 @@ fun BeltProfile(
     }
 }
 
+/** Paints the whole of [plan]'s belt over whatever area it's given, for a belt on its way from one place to another. */
+@Composable
+internal fun rememberBeltPaint(plan: WorkoutPlan, entrance: Entrance? = null): DrawScope.() -> Unit {
+    val colors = Ftms.colors
+    return remember(plan, colors, entrance) {
+        val total = plan.totalSec.coerceAtLeast(1)
+        val maxSpeed = maxOf(plan.maxSpeedKmh, MIN_SCALE_KMH)
+        val maxIncline = maxOf(plan.maxInclinePercent, MIN_SCALE_INCLINE)
+        val blocks = plan.segments.map { Block(it.durationSec.toFloat(), it.speedKmh, it.inclinePercent) }
+        return@remember { drawBelt(blocks, total.toFloat(), maxSpeed, maxIncline, colors, x0 = 0f, scale = size.width / total, doneX = null, entrance = entrance) }
+    }
+}
+
 /** A gray belt for empty screens: the shape a workout will have, before there is one. Decorative, so not read aloud. */
 @Composable
 fun EmptyBelt(modifier: Modifier = Modifier) {

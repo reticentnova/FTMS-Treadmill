@@ -13,7 +13,12 @@ sealed interface Route : NavKey {
     @Serializable data object Programs : Route
     @Serializable data object History : Route
 
-    @Serializable data class WorkoutDetail(val savedId: Long? = null, val presetId: String? = null) : Route
+    /** [openedFrom] is the card that was tapped, so the screen can grow from it and shrink back into it. */
+    @Serializable data class WorkoutDetail(
+        val savedId: Long? = null,
+        val presetId: String? = null,
+        val openedFrom: CardPlace? = null,
+    ) : Route
 
     /**
      * New workout when all ids are null; [presetId] starts from a copy of that preset. [programItemId] edits one
@@ -32,6 +37,9 @@ sealed interface Route : NavKey {
     @Serializable data class SessionDetail(val sessionId: Long) : Route
     @Serializable data object Settings : Route
 }
+
+/** Where a workout's card is on the Workouts tab. The same workout can have one in each place. */
+@Serializable enum class CardPlace { LIST, RECENT }
 
 val Route.isTopLevel: Boolean get() = this == Route.Control || this == Route.Workouts || this == Route.Programs || this == Route.History
 

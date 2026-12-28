@@ -1,6 +1,7 @@
 package com.example.ftmstreadmill.ui.common
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
@@ -16,12 +17,15 @@ import kotlinx.coroutines.launch
 /**
  * For every card that opens something: it sinks slightly under the finger. Give the card the same [interactions]; its
  * click waits out the start of a scroll before it counts as a press, so scrolling moves nothing. Only the drawing gets
- * smaller, so a press near the edge still counts and TalkBack sees the same bounds.
+ * smaller, so a press near the edge still counts and TalkBack sees the same bounds. [drawnSize] follows how large it's drawn.
  */
 @Composable
-internal fun Modifier.sinkWhenPressed(interactions: InteractionSource): Modifier {
+internal fun Modifier.sinkWhenPressed(
+    interactions: InteractionSource,
+    drawnSize: Animatable<Float, AnimationVector1D>? = null,
+): Modifier {
     if (!rememberAnimationsOn()) return this
-    val size = remember { Animatable(1f) }
+    val size = drawnSize ?: remember { Animatable(1f) }
     LaunchedEffect(interactions) {
         var last: Job? = null
         interactions.interactions.collect { interaction ->

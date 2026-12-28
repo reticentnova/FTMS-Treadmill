@@ -91,7 +91,15 @@ class WorkoutDetailViewModel @AssistedInject constructor(
             connection = connection,
             runState = run,
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), WorkoutDetailUiState())
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000),
+        // Everything but the workout is known at once.
+        WorkoutDetailUiState(
+            savedId = route.savedId,
+            presetId = route.presetId,
+            connection = controller.connectionState.value,
+            runState = engine.state.value,
+        ),
+    )
 
     /** Starts this workout. Returns false if another workout is already running. */
     fun start(): Boolean {

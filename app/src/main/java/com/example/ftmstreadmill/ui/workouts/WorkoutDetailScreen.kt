@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -44,6 +45,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -53,10 +55,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -66,6 +69,14 @@ import com.example.ftmstreadmill.ui.common.Units
 import androidx.compose.foundation.layout.heightIn
 import com.example.ftmstreadmill.data.ConnectionState
 import com.example.ftmstreadmill.ui.common.BeltProfile
+import com.example.ftmstreadmill.ui.common.FlightEnd
+import com.example.ftmstreadmill.ui.common.FlightPart
+import com.example.ftmstreadmill.ui.common.FlightText
+import com.example.ftmstreadmill.ui.common.LocalCardFlight
+import com.example.ftmstreadmill.ui.common.flightBelt
+import com.example.ftmstreadmill.ui.common.follows
+import com.example.ftmstreadmill.ui.common.rememberBeltPaint
+import com.example.ftmstreadmill.ui.common.screenTextWidth
 import com.example.ftmstreadmill.ui.common.rememberEntrance
 import com.example.ftmstreadmill.ui.common.segmentSummary
 import com.example.ftmstreadmill.ui.nav.Route
@@ -73,6 +84,7 @@ import com.example.ftmstreadmill.ui.programs.AddToProgramSheet
 import com.example.ftmstreadmill.workout.io.WorkoutJson
 import com.example.ftmstreadmill.workout.model.Repeat
 import com.example.ftmstreadmill.workout.model.Segment
+import com.example.ftmstreadmill.workout.model.WorkoutPlan
 import com.example.ftmstreadmill.workout.model.SpeedUnit
 import com.example.ftmstreadmill.workout.model.Workout
 import kotlinx.coroutines.launch
@@ -92,7 +104,11 @@ fun WorkoutDetailScreen(
         key = route.toString(),
         creationCallback = { it.create(route) },
     )
-    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val loaded by viewModel.uiState.collectAsStateWithLifecycle()
+    val flight = LocalCardFlight.current
+    val screen = flight?.screen
+    // The tapped card already has the workout, so it can start to grow without waiting for it to load.
+    val state = if (loaded.loading) loaded.startingWith(flight?.from) else loaded
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
     val resources = LocalResources.current
@@ -112,7 +128,7 @@ fun WorkoutDetailScreen(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             LargeTopAppBar(
-                title = { Text(state.workout?.name.orEmpty(), maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                title = { FlightText(state.workout?.name.orEmpty(), screen, FlightPart.NAME, Modifier.widthIn(max = screenTextWidth()), maxLines = 2) },
                 navigationIcon = {
                     IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) }
                 },
@@ -176,11 +192,17 @@ fun WorkoutDetailScreen(
                     },
                     onOpenRunning = onStarted,
                     onConnect = { scope.launch { if (!viewModel.connect()) onConnect() } },
+                    modifier = if (screen == null) Modifier else Modifier.onPlaced { screen.bottomBar.coordinates = it },
                 )
             }
         },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
+        val density = LocalDensity.current
+        if (screen != null) SideEffect {
+            screen.topBarHeight = with(density) { padding.calculateTopPadding().toPx() }
+            screen.titleCollapsed = { scrollBehavior.state.collapsedFraction > 0.5f }
+        }
         val workout = state.workout
         val plan = state.plan
         when {
@@ -194,24 +216,34 @@ fun WorkoutDetailScreen(
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + 16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                workout.description?.let { item { Text(it, style = MaterialTheme.typography.bodyLarge) } }
+                workout.description?.let {
+                    item {
+                        FlightText(
+                            it,
+                            screen,
+                            FlightPart.DESCRIPTION,
+                            Modifier.follows(FlightPart.NAME, own = FlightPart.DESCRIPTION),
+                            style = MaterialTheme.typography.bodyLarge,
+                        )
+                    }
+                }
                 item {
                     BeltProfile(
                         plan,
-                        Modifier.fillMaxWidth().height(140.dp),
+                        Modifier.fillMaxWidth().height(140.dp).flightBelt(screen, rememberBeltPaint(plan)),
                         description = stringResource(R.string.profile_chart_description),
                         entrance = entrance,
                     )
                 }
-                item { Text(workoutStats(plan, state.imperial), style = MaterialTheme.typography.titleSmall) }
+                item { FlightText(workoutStats(plan, state.imperial), screen, FlightPart.STATS, style = MaterialTheme.typography.titleSmall) }
                 item {
                     Text(
                         stringResource(R.string.segments),
                         style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.padding(top = 8.dp),
+                        modifier = Modifier.follows(FlightPart.STATS).padding(top = 8.dp),
                     )
                 }
-                item { WorkoutStructure(workout, state.imperial) }
+                item { Box(Modifier.follows(FlightPart.STATS)) { WorkoutStructure(workout, state.imperial) } }
             }
         }
     }
@@ -249,6 +281,12 @@ fun WorkoutDetailScreen(
     }
 }
 
+/** While the workout loads, it's the one on the [card] that was tapped. */
+private fun WorkoutDetailUiState.startingWith(card: FlightEnd?): WorkoutDetailUiState {
+    val workout = card?.workout ?: return this
+    return copy(loading = false, workout = workout, plan = WorkoutPlan.of(workout), imperial = card.imperial)
+}
+
 /** The bottom action area: Start when the treadmill is ready, otherwise what's needed to get there. */
 @Composable
 private fun StartPanel(
@@ -256,8 +294,9 @@ private fun StartPanel(
     onStart: () -> Unit,
     onOpenRunning: () -> Unit,
     onConnect: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
+    Surface(modifier, color = MaterialTheme.colorScheme.surfaceContainer) {
         Column(
             Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
