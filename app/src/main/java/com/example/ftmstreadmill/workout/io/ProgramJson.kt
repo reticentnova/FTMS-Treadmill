@@ -170,7 +170,11 @@ object ProgramJson {
         } catch (e: IllegalArgumentException) {
             throw WorkoutFormatException("$label can't be read")
         }
-        WorkoutJson.validate(workout)
+        try {
+            WorkoutJson.validate(workout)
+        } catch (e: WorkoutFormatException) {
+            throw WorkoutFormatException("$label: ${e.message}")
+        }
         return TemplateRun(workout, obj.string("milestone")?.takeIf { it.isNotBlank() })
     }
 

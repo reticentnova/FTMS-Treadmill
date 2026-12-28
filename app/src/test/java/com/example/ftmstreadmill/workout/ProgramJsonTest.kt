@@ -208,6 +208,10 @@ class ProgramJsonTest {
         assertEquals("This program file is damaged and can't be read.", message(text.take(text.length / 2)))
         assertEquals("\"P\", week 1, run 1 can't be read", message(file("""{"runs":[{"name":"E","intervals":[{"duration":60}]}]}""")))
         assertEquals("\"P\", week 1, run 1 can't be read", message(file("""{"runs":[{"name":"E","intervals":[{"duration":"x","speed":5}]}]}""")))
+        assertEquals(
+            "\"P\", week 1, run 2: \"Fast\" interval 1: speed 90.0 mph must be above 0 and at most 18.6",
+            message(file("""{"runs":[{"name":"E","intervals":[{"speed":5}]},{"name":"Fast","intervals":[{"speed":90}]}]}""")),
+        )
         assertEquals("\"P\", week 1 can't be read", message(file("5")))
         assertEquals("\"P\": \"\" isn't a weekday", message(file("5", """"runDays":[{}],""").replace("[5]", """[{"runs":[{"name":"E","intervals":[{"duration":60,"speed":5}]}]}]""")))
         assertEquals("\"P\" was made by a newer version of the app (format version 2)", message(file("5", """"version":2,""")))

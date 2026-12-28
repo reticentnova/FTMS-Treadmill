@@ -158,11 +158,13 @@ class ProgramsViewModel @Inject constructor(
             .fileName
 
     fun writeExport(uri: Uri?) {
-        val export = pendingExport ?: return
+        val export = pendingExport
         pendingExport = null
         if (uri == null) return
         viewModelScope.launch {
-            _messages.send(if (export.writeTo(context, uri)) ProgramsMessage.EXPORTED else ProgramsMessage.EXPORT_FAILED)
+            // Nothing is pending when Android closed the app while the file picker was open.
+            val saved = export?.writeTo(context, uri) ?: false
+            _messages.send(if (saved) ProgramsMessage.EXPORTED else ProgramsMessage.EXPORT_FAILED)
         }
     }
 
