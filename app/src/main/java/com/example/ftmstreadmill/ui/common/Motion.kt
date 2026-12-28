@@ -14,13 +14,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalContext
 
-/** One movement: a screen opening, or a bar growing. */
+/** One movement, such as a screen opening. */
 internal const val MOVE_MS = 240
 internal val Settle = CubicBezierEasing(0.2f, 0f, 0f, 1f)
 
-/** How much later the right end of a belt starts to grow than its left end. */
-private const val SPREAD_MS = 120
-private const val ENTRANCE_MS = MOVE_MS + SPREAD_MS
+/** A belt takes this long to grow in, however many blocks it has; each block takes [BLOCK_MS] of it. */
+private const val BELT_MS = 520
+private const val BLOCK_MS = 322
 
 /** The system fades its splash screen away over the first screen for about this long; growing under it would go unseen. */
 internal const val SPLASH_MS = 160
@@ -34,19 +34,20 @@ internal val LocalScreenOpening = staticCompositionLocalOf { true }
  */
 @Stable
 class Entrance internal constructor(grown: Boolean) {
-    private val clock = Animatable(if (grown) 1f else 0f)
+    /** Milliseconds since the start. */
+    private val clock = Animatable(if (grown) BELT_MS.toFloat() else 0f)
 
     internal var played = grown
         private set
 
-    /** How grown something is, 0 to 1, at [x] from the left (0) to the right (1) of its belt. Read it only while drawing. */
-    fun at(x: Float): Float = growth(clock.value, x)
+    /** How grown block [index] of a belt with [count] blocks is, 0 to 1. Read it only while drawing. */
+    fun block(index: Int, count: Int): Float = moved(clock.value, delayInTurn(index, count, BLOCK_MS, BELT_MS), BLOCK_MS)
 
     internal suspend fun play(delayMs: Int) {
         if (played) return
         // Counts as played from the start: a screen left halfway is grown when it comes back.
         played = true
-        clock.animateTo(1f, tween(ENTRANCE_MS, delayMs, LinearEasing))
+        clock.animateTo(BELT_MS.toFloat(), tween(BELT_MS, delayMs, LinearEasing))
     }
 }
 
@@ -68,6 +69,10 @@ internal fun rememberAnimationsOn(): Boolean {
     return remember { Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f }
 }
 
-/** [clock] runs evenly from 0 to 1 over the entrance; every point along the belt has the same quick start and soft stop. */
-internal fun growth(clock: Float, x: Float): Float =
-    Settle.transform(((clock * ENTRANCE_MS - x * SPREAD_MS) / MOVE_MS).coerceIn(0f, 1f))
+/** How far along something is, 0 to 1, [clock] milliseconds in, if it waits [delayMs] and then moves for [durationMs]. */
+internal fun moved(clock: Float, delayMs: Float, durationMs: Int): Float =
+    Settle.transform(((clock - delayMs) / durationMs).coerceIn(0f, 1f))
+
+/** When number [index] of [count] starts, if each takes [eachMs] and the last one ends at [totalMs]. */
+internal fun delayInTurn(index: Int, count: Int, eachMs: Int, totalMs: Int): Float =
+    if (count > 1) (totalMs - eachMs) * index / (count - 1f) else 0f

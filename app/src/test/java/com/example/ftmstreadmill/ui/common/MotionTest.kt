@@ -6,34 +6,29 @@ import org.junit.Test
 
 class MotionTest {
     @Test
-    fun startsFlatAndEndsFullyGrownEverywhere() {
-        listOf(0f, 0.3f, 1f).forEach { x ->
-            assertEquals(0f, growth(0f, x), 0f)
-            assertEquals(1f, growth(1f, x), 0f)
-        }
-    }
-
-    @Test
-    fun growsFromLeftToRight() {
-        listOf(0.2f, 0.4f, 0.6f).forEach { clock ->
-            assertTrue(growth(clock, 0f) > growth(clock, 0.5f))
-            assertTrue(growth(clock, 0.5f) > growth(clock, 1f))
-        }
-    }
-
-    @Test
-    fun neverShrinksOrOvershoots() {
+    fun waitsThenMovesOnceWithoutOvershooting() {
+        assertEquals(0f, moved(50f, delayMs = 50f, durationMs = 100), 0f)
+        assertEquals(1f, moved(150f, delayMs = 50f, durationMs = 100), 0f)
         var last = 0f
-        for (i in 0..100) {
-            val now = growth(i / 100f, 0.5f)
+        for (clock in 0..300) {
+            val now = moved(clock.toFloat(), delayMs = 50f, durationMs = 100)
             assertTrue(now >= last && now <= 1f)
             last = now
         }
     }
 
     @Test
+    fun theLastInTurnEndsOnTimeHoweverManyThereAre() {
+        listOf(2, 9, 60).forEach { count ->
+            assertEquals(0f, delayInTurn(0, count, eachMs = 322, totalMs = 520), 0f)
+            assertEquals(198f, delayInTurn(count - 1, count, eachMs = 322, totalMs = 520), 0.01f)
+        }
+        assertEquals(0f, delayInTurn(0, 1, eachMs = 322, totalMs = 520), 0f)
+    }
+
+    @Test
     fun aScreenThatIsNotOpeningStartsGrown() {
-        assertEquals(1f, Entrance(grown = true).at(1f), 0f)
-        assertEquals(0f, Entrance(grown = false).at(0f), 0f)
+        assertEquals(1f, Entrance(grown = true).block(8, 9), 0f)
+        assertEquals(0f, Entrance(grown = false).block(0, 9), 0f)
     }
 }

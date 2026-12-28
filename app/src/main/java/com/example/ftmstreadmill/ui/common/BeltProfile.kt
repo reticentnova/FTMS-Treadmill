@@ -92,7 +92,7 @@ internal data class Block(val seconds: Float, val speedKmh: Double, val inclineP
 
 /**
  * Draws [blocks] from [x0], [scale] pixels per second. Everything left of [doneX] is solid and the rest faded;
- * with a null [doneX] it is all solid. Each block is as tall as [entrance] has it at that point.
+ * with a null [doneX] it is all solid. Each block is as tall as [entrance] has it at that moment.
  */
 internal fun DrawScope.drawBelt(
     blocks: List<Block>,
@@ -108,10 +108,10 @@ internal fun DrawScope.drawBelt(
     val gap = 1.5.dp.toPx()
     val radius = CornerRadius(2.dp.toPx())
     var x = x0
-    blocks.forEach { b ->
+    blocks.forEachIndexed { i, b ->
         val w = (b.seconds * scale - gap).coerceAtLeast(1f)
         if (x + w >= 0f && x <= size.width) {
-            val grown = entrance?.at((x / size.width).coerceIn(0f, 1f)) ?: 1f
+            val grown = entrance?.block(i, blocks.size) ?: 1f
             val incH = inclineHeight(b.inclinePercent, maxIncline) * grown
             val spH = speedHeight(b.speedKmh, maxSpeed) * grown
             val lift = if (incH > 0f) gap * grown else 0f
