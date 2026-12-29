@@ -1,5 +1,6 @@
 package com.example.ftmstreadmill.ui.programs
 
+import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -15,8 +16,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -31,7 +32,6 @@ import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Notifications
-import androidx.compose.material.icons.outlined.Repeat
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -41,7 +41,6 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -57,6 +56,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -92,6 +92,7 @@ import com.example.ftmstreadmill.ui.theme.Ftms
 import com.example.ftmstreadmill.ui.theme.Numerals
 import com.example.ftmstreadmill.ui.theme.PrimaryButtonShape
 import com.example.ftmstreadmill.workout.ProgramScheduler
+import com.example.ftmstreadmill.ui.workouts.IMPORT_TYPES
 import com.example.ftmstreadmill.workout.io.WorkoutJson
 import com.example.ftmstreadmill.workout.model.Program
 import com.example.ftmstreadmill.workout.model.ProgramItem
@@ -119,6 +120,7 @@ fun ProgramsScreen(
     onNewProgram: () -> Unit,
     onEditProgram: (Long) -> Unit,
     onEditRun: (Long) -> Unit,
+    onImport: (Uri) -> Unit,
 ) {
     val viewModel = hiltViewModel<ProgramsViewModel>()
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -138,6 +140,7 @@ fun ProgramsScreen(
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(WorkoutJson.MIME_TYPE)) { uri ->
         viewModel.writeExport(uri)
     }
+    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(onImport) }
     LaunchedEffect(viewModel) {
         viewModel.messages.collect { message ->
             snackbar.showSnackbar(
@@ -177,17 +180,16 @@ fun ProgramsScreen(
                 title = { ProgramSwitcher(state, onSelect = viewModel::select, onStartPreset = { viewModel.startPreset(it) }, onNewProgram = onNewProgram) },
                 actions = {
                     SettingsAction(onOpenSettings)
-                    if (program != null) {
-                        ProgramMenu(
-                            program = program,
-                            onEdit = { onEditProgram(program.id) },
-                            onActivate = { viewModel.activate(program.id) },
-                            onPause = { viewModel.pause(program.id) },
-                            onRestart = { confirmRestart = true },
-                            onExport = { exportLauncher.launch(viewModel.prepareExport(program)) },
-                            onDelete = { viewModel.delete(program.id, res.getString(R.string.program_deleted, program.name)) },
-                        )
-                    }
+                    ProgramMenu(
+                        program = program,
+                        onEdit = { onEditProgram(it.id) },
+                        onActivate = { viewModel.activate(it.id) },
+                        onPause = { viewModel.pause(it.id) },
+                        onRestart = { confirmRestart = true },
+                        onImport = { importLauncher.launch(IMPORT_TYPES) },
+                        onExport = { exportLauncher.launch(viewModel.prepareExport(it)) },
+                        onDelete = { viewModel.delete(it.id, res.getString(R.string.program_deleted, it.name)) },
+                    )
                 },
                 scrollBehavior = scrollBehavior,
             )
@@ -349,34 +351,40 @@ private fun ProgramSwitcher(state: ProgramsUiState, onSelect: (Long) -> Unit, on
     }
 }
 
+/** With no [program] yet, the menu only imports one. */
 @Composable
 private fun ProgramMenu(
-    program: Program,
-    onEdit: () -> Unit,
-    onActivate: () -> Unit,
-    onPause: () -> Unit,
+    program: Program?,
+    onEdit: (Program) -> Unit,
+    onActivate: (Program) -> Unit,
+    onPause: (Program) -> Unit,
     onRestart: () -> Unit,
-    onExport: () -> Unit,
-    onDelete: () -> Unit,
+    onImport: () -> Unit,
+    onExport: (Program) -> Unit,
+    onDelete: (Program) -> Unit,
 ) {
     var open by remember { mutableStateOf(false) }
     Box {
         IconButton(onClick = { open = true }) { Icon(Icons.Default.MoreVert, stringResource(R.string.menu)) }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            DropdownMenuItem(text = { Text(stringResource(R.string.program_edit)) }, onClick = { open = false; onEdit() })
-            when (program.status) {
-                ProgramStatus.ACTIVE -> DropdownMenuItem(text = { Text(stringResource(R.string.program_pause)) }, onClick = { open = false; onPause() })
-                ProgramStatus.PAUSED -> DropdownMenuItem(text = { Text(stringResource(R.string.program_make_active)) }, onClick = { open = false; onActivate() })
-                ProgramStatus.FINISHED -> Unit
+            if (program != null) {
+                DropdownMenuItem(text = { Text(stringResource(R.string.program_edit)) }, onClick = { open = false; onEdit(program) })
+                when (program.status) {
+                    ProgramStatus.ACTIVE -> DropdownMenuItem(text = { Text(stringResource(R.string.program_pause)) }, onClick = { open = false; onPause(program) })
+                    ProgramStatus.PAUSED -> DropdownMenuItem(text = { Text(stringResource(R.string.program_make_active)) }, onClick = { open = false; onActivate(program) })
+                    ProgramStatus.FINISHED -> Unit
+                }
+                DropdownMenuItem(text = { Text(stringResource(R.string.program_restart)) }, onClick = { open = false; onRestart() })
+                // A program whose runs can't be read has no plan to export.
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.export)) },
+                    onClick = { open = false; onExport(program) },
+                    enabled = program.items.isNotEmpty(),
+                )
+                DropdownMenuItem(text = { Text(stringResource(R.string.program_delete)) }, onClick = { open = false; onDelete(program) })
+                HorizontalDivider()
             }
-            DropdownMenuItem(text = { Text(stringResource(R.string.program_restart)) }, onClick = { open = false; onRestart() })
-            // A program whose runs can't be read has no plan to export.
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.export)) },
-                onClick = { open = false; onExport() },
-                enabled = program.items.isNotEmpty(),
-            )
-            DropdownMenuItem(text = { Text(stringResource(R.string.program_delete)) }, onClick = { open = false; onDelete() })
+            DropdownMenuItem(text = { Text(stringResource(R.string.program_import)) }, onClick = { open = false; onImport() })
         }
     }
 }
@@ -598,7 +606,7 @@ private fun RunSheet(
     onRepeatWeek: () -> Unit,
 ) {
     val plan = rememberPlan(item)
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 24.dp, end = 24.dp, bottom = 24.dp)) {
             Text(runName(item), style = MaterialTheme.typography.headlineSmall)
             val status = when {
@@ -627,21 +635,18 @@ private fun RunSheet(
             }
 
             if (!item.done && program.isScheduled) {
-                Text(stringResource(R.string.program_move_to), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 20.dp, bottom = 4.dp))
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    (0L..4L).map { today.plusDays(it) }.filter { it != item.plannedDate }.forEach { date ->
-                        OutlinedButton(onClick = { onMove(date) }) { Text(relativeDay(date, today)) }
-                    }
-                }
+                Text(stringResource(R.string.program_move_to), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 20.dp, bottom = 8.dp))
+                val earliest = remember(program.items, item.id, today) { ProgramScheduler.earliestMove(program.items, item.id, today) }
+                MoveDayButtons(planned = item.plannedDate, earliest = earliest, today = today, onMove = onMove)
             }
 
-            FlowRow(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            // Pulled left by the buttons' own padding, so their text lines up with the rest of the sheet.
+            FlowRow(Modifier.padding(top = 12.dp).offset(x = (-12).dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 TextButton(onClick = { onSetDone(!item.done) }) {
                     Text(stringResource(if (item.done) R.string.program_mark_not_done else R.string.program_mark_done))
                 }
                 TextButton(onClick = onRepeatWeek) {
-                    Icon(Icons.Outlined.Repeat, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Text(stringResource(R.string.program_repeat_week, weekLabel(item).lowercase(androidx.compose.ui.platform.LocalConfiguration.current.locales[0])), modifier = Modifier.padding(start = 6.dp))
+                    Text(stringResource(R.string.program_repeat_week, weekLabel(item).lowercase(androidx.compose.ui.platform.LocalConfiguration.current.locales[0])))
                 }
                 TextButton(onClick = onEdit) { Text(stringResource(R.string.program_edit_run)) }
             }

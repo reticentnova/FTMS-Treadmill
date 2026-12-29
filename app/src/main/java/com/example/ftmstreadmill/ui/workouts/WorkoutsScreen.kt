@@ -459,7 +459,8 @@ private fun EmptyWorkouts(onCreate: () -> Unit, onBrowsePresets: () -> Unit) {
 }
 
 /** Some file managers don't tag .json files correctly, so accept text and unknown types too. */
-private val IMPORT_TYPES = arrayOf(WorkoutJson.MIME_TYPE, "text/*", "application/octet-stream")
+/** What the file picker offers for a workout, program or backup file. */
+internal val IMPORT_TYPES = arrayOf(WorkoutJson.MIME_TYPE, "text/*", "application/octet-stream")
 
 @Composable
 private fun SearchField(query: String, onChange: (String) -> Unit, modifier: Modifier = Modifier) {

@@ -37,6 +37,12 @@ object ProgramScheduler {
         }
     }
 
+    /** The first day a run can move to: today, or the day after the run before it that isn't done, since runs go in order. */
+    fun earliestMove(items: List<ProgramItem>, itemId: Long, today: LocalDate): LocalDate {
+        val before = items.sortedWith(order).takeWhile { it.id != itemId }.lastOrNull { !it.done }?.plannedDate
+        return before?.plusDays(1)?.takeIf { it > today } ?: today
+    }
+
     /** Moves one run to [to]; the runs after it that aren't done follow on the run days after it. */
     fun move(items: List<ProgramItem>, itemId: Long, to: LocalDate, runDays: RunDays): List<ProgramItem> {
         val sorted = items.sortedWith(order)

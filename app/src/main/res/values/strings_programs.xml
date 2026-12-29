@@ -14,6 +14,7 @@
     <string name="program_deleted">Deleted %1$s</string>
     <string name="program_exported">Program file saved</string>
     <!-- The program's name, then what to do next: "Make active" is in the program's menu. -->
+    <string name="program_import">Import program</string>
     <string name="program_imported">Added %1$s. Make it active when you\'re ready.</string>
     <string name="program_restart_title">Restart %1$s?</string>
     <string name="program_restart_body">This clears your progress and plans every run again from today. Your runs stay in History.</string>
@@ -76,6 +77,8 @@
     <string name="program_minutes">%1$d min</string>
     <string name="program_run_locked">Runs go in order. This one comes after %1$s.</string>
     <string name="program_move_to">Move to</string>
+    <string name="program_pick_day">Pick a day</string>
+    <string name="program_move_confirm">Move</string>
     <string name="program_mark_done">Mark as done</string>
     <string name="program_mark_not_done">Mark as not done</string>
     <string name="program_repeat_week">Repeat %1$s</string>
@@ -164,7 +167,7 @@
     <string name="today_not_today">Not today</string>
     <string name="today_run_early">Move to today</string>
     <string name="today_move_title">Move %1$s</string>
-    <string name="today_move_body">The runs after it move too, keeping a rest day between each.</string>
+    <string name="today_move_body">The runs after it follow on your run days.</string>
     <string name="today_strip">This week</string>
     <string name="today_strip_rest">rest day</string>
     <string name="today_finished_title">%1$s complete</string>

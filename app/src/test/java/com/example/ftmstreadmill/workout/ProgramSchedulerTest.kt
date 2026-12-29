@@ -36,6 +36,18 @@ class ProgramSchedulerTest {
     private fun List<ProgramItem>.dates() = map { it.plannedDate }
 
     @Test
+    fun `a run can move to today or later, but not before the unfinished run ahead of it`() {
+        val planned = ProgramScheduler.reflow(items(weeks = 1), mwf, friday)
+        assertEquals(friday, ProgramScheduler.earliestMove(planned, 1, friday))
+        assertEquals(friday.plusDays(1), ProgramScheduler.earliestMove(planned, 2, friday))
+        assertEquals(LocalDate.of(2026, 12, 22), ProgramScheduler.earliestMove(planned, 3, friday))
+        // The run before it was missed or is done, so it holds nothing back.
+        assertEquals(LocalDate.of(2026, 12, 20), ProgramScheduler.earliestMove(planned, 2, LocalDate.of(2026, 12, 20)))
+        val done = planned.map { if (it.id == 1L) it.copy(doneAt = 1L) else it }
+        assertEquals(friday, ProgramScheduler.earliestMove(done, 2, friday))
+    }
+
+    @Test
     fun `reflow fills Monday Wednesday Friday starting on a Friday`() {
         val out = ProgramScheduler.reflow(items(weeks = 2), mwf, friday)
         assertEquals(

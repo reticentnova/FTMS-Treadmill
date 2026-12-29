@@ -197,6 +197,7 @@ fun AppShell(appViewModel: AppViewModel) {
                                     onNewProgram = { navigator.push(Route.ProgramBuilder()) },
                                     onEditProgram = { navigator.push(Route.ProgramBuilder(programId = it)) },
                                     onEditRun = { navigator.push(Route.Editor(programItemId = it)) },
+                                    onImport = appViewModel::import,
                                 )
                             }
                             entry<Route.ProgramBuilder> { key ->
