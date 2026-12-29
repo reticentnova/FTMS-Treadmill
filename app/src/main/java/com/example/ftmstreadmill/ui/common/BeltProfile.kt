@@ -5,6 +5,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -28,6 +29,7 @@ import com.example.ftmstreadmill.workout.model.WorkoutPlan
  *
  * With [progress] (0..1) the part already run is solid and the rest faded, with a marker at "now".
  * [actualSpeedsKmh] draws each segment's average speed as a line across its block, for history.
+ * With an [entrance] the blocks grow in when the screen opens; without one they are simply there.
  */
 @Composable
 fun BeltProfile(
@@ -38,17 +40,18 @@ fun BeltProfile(
     description: String? = null,
     /** Draws every block in this one color, e.g. gray for a program run not reached yet. */
     tint: androidx.compose.ui.graphics.Color? = null,
+    entrance: Entrance? = null,
 ) {
     val colors = Ftms.colors.let { if (tint != null) it.copy(speed = tint, incline = tint) else it }
     val marker = MaterialTheme.colorScheme.onSurface
     val total = plan.totalSec.coerceAtLeast(1)
     val maxSpeed = maxOf(plan.maxSpeedKmh, actualSpeedsKmh.filterNotNull().maxOrNull() ?: 0.0, MIN_SCALE_KMH)
     val maxIncline = maxOf(plan.maxInclinePercent, MIN_SCALE_INCLINE)
+    val blocks = remember(plan) { plan.segments.map { Block(it.durationSec.toFloat(), it.speedKmh, it.inclinePercent) } }
 
     Canvas(modifier.semantics { if (description != null) contentDescription = description }) {
-        val blocks = plan.segments.map { Block(it.durationSec.toFloat(), it.speedKmh, it.inclinePercent) }
         val done = progress?.coerceIn(0f, 1f)?.let { size.width * it }
-        drawBelt(blocks, total.toFloat(), maxSpeed, maxIncline, colors, x0 = 0f, scale = size.width / total, doneX = done)
+        drawBelt(blocks, total.toFloat(), maxSpeed, maxIncline, colors, x0 = 0f, scale = size.width / total, doneX = done, entrance = entrance)
         // A session can have more segments than its saved workout (an added warmup or cooldown); the lines would
         // land on the wrong blocks, so draw them only when the two line up.
         if (actualSpeedsKmh.size == plan.segments.size) actualSpeedsKmh.forEachIndexed { i, actual ->
@@ -60,6 +63,19 @@ fun BeltProfile(
             drawLine(marker, Offset(start, y), Offset(start + w - 2.dp.toPx(), y), strokeWidth = 2.5.dp.toPx())
         }
         if (done != null) drawPlayhead(done, marker)
+    }
+}
+
+/** Paints the whole of [plan]'s belt over whatever area it's given, for a belt on its way from one place to another. */
+@Composable
+internal fun rememberBeltPaint(plan: WorkoutPlan, entrance: Entrance? = null): DrawScope.() -> Unit {
+    val colors = Ftms.colors
+    return remember(plan, colors, entrance) {
+        val total = plan.totalSec.coerceAtLeast(1)
+        val maxSpeed = maxOf(plan.maxSpeedKmh, MIN_SCALE_KMH)
+        val maxIncline = maxOf(plan.maxInclinePercent, MIN_SCALE_INCLINE)
+        val blocks = plan.segments.map { Block(it.durationSec.toFloat(), it.speedKmh, it.inclinePercent) }
+        return@remember { drawBelt(blocks, total.toFloat(), maxSpeed, maxIncline, colors, x0 = 0f, scale = size.width / total, doneX = null, entrance = entrance) }
     }
 }
 
@@ -89,7 +105,7 @@ internal data class Block(val seconds: Float, val speedKmh: Double, val inclineP
 
 /**
  * Draws [blocks] from [x0], [scale] pixels per second. Everything left of [doneX] is solid and the rest faded;
- * with a null [doneX] it is all solid.
+ * with a null [doneX] it is all solid. Each block is as tall as [entrance] has it at that moment.
  */
 internal fun DrawScope.drawBelt(
     blocks: List<Block>,
@@ -100,36 +116,49 @@ internal fun DrawScope.drawBelt(
     x0: Float,
     scale: Float,
     doneX: Float?,
+    entrance: Entrance? = null,
 ) {
-    val gap = 1.5.dp.toPx()
-    val radius = CornerRadius(2.dp.toPx())
     var x = x0
-    blocks.forEach { b ->
-        val w = (b.seconds * scale - gap).coerceAtLeast(1f)
-        if (x + w >= 0f && x <= size.width) {
-            val incH = inclineHeight(b.inclinePercent, maxIncline)
-            val spH = speedHeight(b.speedKmh, maxSpeed)
-            val lift = if (incH > 0f) gap else 0f
-            fun draw(alpha: Float, from: Float, width: Float) {
-                if (incH > 0f) drawRoundRect(colors.incline.copy(alpha = alpha), Offset(from, size.height - incH), Size(width, incH), radius)
-                drawRoundRect(colors.speed.copy(alpha = alpha), Offset(from, size.height - incH - lift - spH), Size(width, spH), radius)
-            }
-            if (doneX == null) {
-                draw(1f, x, w)
-            } else {
-                draw(FADED, x, w)
-                val doneW = (doneX - x).coerceIn(0f, w)
-                if (doneW > 0f) draw(1f, x, doneW)
-            }
-        }
-        x += b.seconds * scale
+    blocks.forEachIndexed { i, b ->
+        val width = b.seconds * scale
+        val grown = entrance?.block(i, blocks.size) ?: 1f
+        drawBlock(x, width, inclineHeight(b.inclinePercent, maxIncline) * grown, speedHeight(b.speedKmh, maxSpeed) * grown, colors, doneX, grown)
+        x += width
     }
 }
 
-private fun DrawScope.inclineHeight(incline: Double, maxIncline: Double): Float =
+/** One block from [x], [width] wide with the gap after it: the incline base with the speed block on top. */
+internal fun DrawScope.drawBlock(
+    x: Float,
+    width: Float,
+    inclineHeight: Float,
+    speedHeight: Float,
+    colors: FtmsColors,
+    doneX: Float? = null,
+    grown: Float = 1f,
+) {
+    val gap = 1.5.dp.toPx()
+    val radius = CornerRadius(2.dp.toPx())
+    val w = (width - gap).coerceAtLeast(1f)
+    if (x + w < 0f || x > size.width) return
+    val lift = if (inclineHeight > 0f) gap * grown else 0f
+    fun draw(alpha: Float, width: Float) {
+        if (inclineHeight > 0f) drawRoundRect(colors.incline.copy(alpha = alpha), Offset(x, size.height - inclineHeight), Size(width, inclineHeight), radius)
+        drawRoundRect(colors.speed.copy(alpha = alpha), Offset(x, size.height - inclineHeight - lift - speedHeight), Size(width, speedHeight), radius)
+    }
+    if (doneX == null) {
+        draw(1f, w)
+    } else {
+        draw(FADED, w)
+        val doneW = (doneX - x).coerceIn(0f, w)
+        if (doneW > 0f) draw(1f, doneW)
+    }
+}
+
+internal fun DrawScope.inclineHeight(incline: Double, maxIncline: Double): Float =
     (size.height * INCLINE_SHARE * (incline / maxIncline).toFloat().coerceIn(0f, 1f))
 
-private fun DrawScope.speedHeight(speed: Double, maxSpeed: Double): Float =
+internal fun DrawScope.speedHeight(speed: Double, maxSpeed: Double): Float =
     size.height * (1 - INCLINE_SHARE) * (MIN_BAR + (1 - MIN_BAR) * (speed / maxSpeed).toFloat().coerceIn(0f, 1f)) - 2.dp.toPx()
 
 internal fun DrawScope.drawPlayhead(x: Float, color: androidx.compose.ui.graphics.Color) {
@@ -143,9 +172,9 @@ internal fun DrawScope.drawPlayhead(x: Float, color: androidx.compose.ui.graphic
     drawPath(tri, color)
 }
 
-/** A circular countdown ring for the current interval. */
+/** A circular countdown ring for the current interval. [drawn] is how much of the arc to show, for a ring that sweeps in. */
 @Composable
-fun ProgressRing(progress: Float, modifier: Modifier = Modifier, strokeWidth: Float = 10f) {
+fun ProgressRing(progress: Float, modifier: Modifier = Modifier, strokeWidth: Float = 10f, drawn: () -> Float = { 1f }) {
     val track = MaterialTheme.colorScheme.surfaceContainerHighest
     val fill = MaterialTheme.colorScheme.onSurface
     Canvas(modifier) {
@@ -155,7 +184,7 @@ fun ProgressRing(progress: Float, modifier: Modifier = Modifier, strokeWidth: Fl
         drawArc(track, 0f, 360f, false, topLeft, arcSize, style = Stroke(stroke))
         // Remaining time shrinks clockwise from the top.
         drawArc(
-            fill, -90f, 360f * (1f - progress.coerceIn(0f, 1f)), false, topLeft, arcSize,
+            fill, -90f, 360f * (1f - progress.coerceIn(0f, 1f)) * drawn(), false, topLeft, arcSize,
             style = Stroke(stroke, cap = StrokeCap.Round),
         )
     }

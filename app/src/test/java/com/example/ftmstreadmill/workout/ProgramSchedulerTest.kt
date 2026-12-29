@@ -36,6 +36,18 @@ class ProgramSchedulerTest {
     private fun List<ProgramItem>.dates() = map { it.plannedDate }
 
     @Test
+    fun `a run can move to today or later, but not before the unfinished run ahead of it`() {
+        val planned = ProgramScheduler.reflow(items(weeks = 1), mwf, friday)
+        assertEquals(friday, ProgramScheduler.earliestMove(planned, 1, friday))
+        assertEquals(friday.plusDays(1), ProgramScheduler.earliestMove(planned, 2, friday))
+        assertEquals(LocalDate.of(2026, 12, 22), ProgramScheduler.earliestMove(planned, 3, friday))
+        // The run before it was missed or is done, so it holds nothing back.
+        assertEquals(LocalDate.of(2026, 12, 20), ProgramScheduler.earliestMove(planned, 2, LocalDate.of(2026, 12, 20)))
+        val done = planned.map { if (it.id == 1L) it.copy(doneAt = 1L) else it }
+        assertEquals(friday, ProgramScheduler.earliestMove(done, 2, friday))
+    }
+
+    @Test
     fun `reflow fills Monday Wednesday Friday starting on a Friday`() {
         val out = ProgramScheduler.reflow(items(weeks = 2), mwf, friday)
         assertEquals(
@@ -147,5 +159,32 @@ class ProgramSchedulerTest {
         assertEquals(listOf(MONDAY, THURSDAY, SUNDAY), days.days)
         assertEquals(3, days.count)
         assertEquals(listOf(MONDAY, SUNDAY), days.toggle(THURSDAY).days)
+    }
+
+    @Test
+    fun `a program not started is planned again when its first date has passed`() {
+        val planned = ProgramScheduler.reflow(items(weeks = 2), mwf, friday)
+        val wednesday = LocalDate.of(2026, 12, 30)
+        val out = ProgramScheduler.replanUnstarted(planned, mwf, wednesday)
+        assertEquals(ProgramScheduler.reflow(items(weeks = 2), mwf, wednesday), out)
+        assertEquals(wednesday, out.first().plannedDate)
+        assertFalse(ProgramScheduler.progress(out, wednesday).isBehind)
+        // From a day that isn't a run day, it starts on the next one.
+        assertEquals(LocalDate.of(2027, 1, 1), ProgramScheduler.replanUnstarted(planned, mwf, wednesday.plusDays(1)).first().plannedDate)
+    }
+
+    @Test
+    fun `a program not started keeps a first date that is today or later`() {
+        val planned = ProgramScheduler.reflow(items(weeks = 2), mwf, friday)
+        assertEquals(planned, ProgramScheduler.replanUnstarted(planned, mwf, friday))
+        assertEquals(planned, ProgramScheduler.replanUnstarted(planned, mwf, friday.minusDays(10)))
+        val unscheduled = items(weeks = 2)
+        assertEquals(unscheduled, ProgramScheduler.replanUnstarted(unscheduled, RunDays.NONE, friday))
+    }
+
+    @Test
+    fun `a program with a run done keeps its dates even when they have passed`() {
+        val planned = ProgramScheduler.reflow(items(weeks = 2), mwf, friday).mapIndexed { i, item -> if (i == 0) item.copy(doneAt = 1) else item }
+        assertEquals(planned, ProgramScheduler.replanUnstarted(planned, mwf, friday.plusDays(12)))
     }
 }

@@ -52,9 +52,6 @@ object ProgramToday {
     /** True when the card's second button moves the run to today rather than offering later days. */
     fun canRunEarly(next: ProgramItem, today: LocalDate): Boolean = next.plannedDate?.let { it > today } == true
 
-    /** The days Not today offers: the three days after today. */
-    fun moveOptions(today: LocalDate): List<LocalDate> = (1L..3L).map(today::plusDays)
-
     /** This week, starting on [firstDay], with each day's run, if any. */
     fun weekStrip(items: List<ProgramItem>, today: LocalDate, firstDay: DayOfWeek): List<StripDay> {
         val start = today.with(TemporalAdjusters.previousOrSame(firstDay))

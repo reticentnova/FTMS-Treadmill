@@ -40,6 +40,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -64,7 +65,8 @@ import kotlinx.coroutines.launch
 
 /**
  * A labelled value with large − / + buttons that repeat while held. Tapping the value itself opens
- * [onEdit] for typing an exact number, which is faster than tapping for big changes.
+ * [onEdit] for typing an exact number, which is faster than tapping for big changes. With [amount], the number behind
+ * [value], the value rolls up or down when it changes.
  */
 @Composable
 fun ValueStepper(
@@ -78,13 +80,18 @@ fun ValueStepper(
     enabled: Boolean = true,
     compact: Boolean = false,
     showLabel: Boolean = true,
+    amount: Double? = null,
 ) {
     val buttonSize = if (compact) 44.dp else 52.dp
+    val roll = amount?.let { rememberRoll(it) }
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         if (showLabel) {
             Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.fillMaxWidth().then(roll?.run { Modifier.watchingPresses() } ?: Modifier),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             RepeatButton(Icons.Default.Remove, "${stringResource(R.string.decrease)} $label", onDecrease, enabled, buttonSize)
             Box(
                 Modifier
@@ -104,6 +111,8 @@ fun ValueStepper(
                         value,
                         style = if (compact) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineMedium,
                         fontWeight = FontWeight.SemiBold,
+                        onTextLayout = roll?.let { it::onTextLayout },
+                        modifier = roll?.run { Modifier.rolling(LocalContentColor.current) } ?: Modifier,
                     )
                     if (unit.isNotEmpty()) {
                         Text(
@@ -143,7 +152,6 @@ fun RepeatButton(
                 role = Role.Button
                 if (enabled) onClick { current(); true }
             }
-            .indication(interactions, ripple())
             .pointerInput(enabled) {
                 if (!enabled) return@pointerInput
                 coroutineScope {
@@ -164,7 +172,10 @@ fun RepeatButton(
                         interactions.tryEmit(if (up != null) PressInteraction.Release(press) else PressInteraction.Cancel(press))
                     }
                 }
-            },
+            }
+            // After the touches, so that only the highlight is round and not the area to press.
+            .clip(CircleShape)
+            .indication(interactions, ripple()),
     ) {
         Box(contentAlignment = Alignment.Center) {
             Icon(icon, contentDescription = null, tint = LocalContentColor.current)

@@ -61,7 +61,6 @@ class ProgramTodayTest {
         assertTrue(ProgramToday.canRunEarly(item(1, 0, 0, today.plusDays(3)), today))
         assertFalse(ProgramToday.canRunEarly(item(1, 0, 0, today), today))
         assertFalse(ProgramToday.canRunEarly(item(1, 0, 0, today.minusDays(1)), today))
-        assertEquals(listOf(today.plusDays(1), today.plusDays(2), today.plusDays(3)), ProgramToday.moveOptions(today))
     }
 
     @Test

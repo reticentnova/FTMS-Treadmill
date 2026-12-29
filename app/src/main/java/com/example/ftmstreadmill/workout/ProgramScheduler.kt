@@ -37,6 +37,12 @@ object ProgramScheduler {
         }
     }
 
+    /** The first day a run can move to: today, or the day after the run before it that isn't done, since runs go in order. */
+    fun earliestMove(items: List<ProgramItem>, itemId: Long, today: LocalDate): LocalDate {
+        val before = items.sortedWith(order).takeWhile { it.id != itemId }.lastOrNull { !it.done }?.plannedDate
+        return before?.plusDays(1)?.takeIf { it > today } ?: today
+    }
+
     /** Moves one run to [to]; the runs after it that aren't done follow on the run days after it. */
     fun move(items: List<ProgramItem>, itemId: Long, to: LocalDate, runDays: RunDays): List<ProgramItem> {
         val sorted = items.sortedWith(order)
@@ -71,6 +77,15 @@ object ProgramScheduler {
         val next = items.sortedWith(order).firstOrNull { !it.done }
         val keep = next?.plannedDate?.takeIf { it >= from && it.dayOfWeek in runDays }
         return reflow(items, runDays, from, startWith = keep)
+    }
+
+    /**
+     * For making a program active: with no run done and the first run's date already passed, plans it again from
+     * [today], so a program that waited before it was started isn't behind on day one. Otherwise changes nothing.
+     */
+    fun replanUnstarted(items: List<ProgramItem>, runDays: RunDays, today: LocalDate): List<ProgramItem> {
+        val first = items.sortedWith(order).firstOrNull()?.plannedDate
+        return if (items.none { it.done } && first != null && first < today) reflow(items, runDays, today) else items
     }
 
     fun progress(items: List<ProgramItem>, today: LocalDate): ProgramProgress {

@@ -90,9 +90,11 @@ class ProgramRepository @Inject constructor(
         val t = preset.template
         return create(
             name = t.name, goal = t.goal, presetId = preset.id, runDays = t.runDays, reminderMinute = t.reminderMinute,
-            weeks = t.weeks.map { week -> week.map { DraftRun(it.workout, milestone = it.milestone) } },
+            weeks = t.draftWeeks(),
         )
     }
+
+    private fun ProgramTemplate.draftWeeks() = weeks.map { week -> week.map { DraftRun(it.workout, milestone = it.milestone) } }
 
     // ---- Creating and status ---------------------------------------------------------------------------------
 
@@ -128,10 +130,28 @@ class ProgramRepository @Inject constructor(
         id
     }
 
-    /** Makes [id] the active program and pauses the one that was active. */
+    /**
+     * Adds the program in a program file's [text] and has the Programs tab show it. It starts paused, so opening a
+     * file never replaces the active program or turns on reminders. Returns the name it was saved with.
+     */
+    suspend fun import(text: String): String {
+        val t = withContext(Dispatchers.Default) { ProgramJson.decode(text) }
+        val (id, name) = db.withTransaction {
+            val name = uniqueName(t.name, dao.getEverything().map { it.program.name }.toSet())
+            create(name, t.goal, t.draftWeeks(), t.runDays, t.reminderMinute, activate = false) to name
+        }
+        focus.value = id
+        return name
+    }
+
+    /** Makes [id] the active program and pauses the one that was active. One not started yet starts from today. */
     suspend fun activate(id: Long) = db.withTransaction {
-        val program = dao.get(id)?.program ?: return@withTransaction
+        val stored = dao.get(id) ?: return@withTransaction
+        val program = stored.program
         if (program.status == ProgramStatus.FINISHED.name) return@withTransaction
+        val items = stored.items.mapNotNull { it.toItem() }
+        val planned = ProgramScheduler.replanUnstarted(items, RunDays(program.runDays), today())
+        if (planned != items) writeItems(stored, planned)
         dao.updateProgram(program.copy(status = ProgramStatus.ACTIVE.name, updatedAt = clock.wallMs()))
         dao.pauseActiveExcept(id)
     }

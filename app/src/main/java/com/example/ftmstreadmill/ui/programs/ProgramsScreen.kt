@@ -1,6 +1,10 @@
 package com.example.ftmstreadmill.ui.programs
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,8 +16,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -28,7 +32,6 @@ import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Notifications
-import androidx.compose.material.icons.outlined.Repeat
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -38,7 +41,6 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -54,7 +56,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -79,11 +83,17 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.ftmstreadmill.R
 import com.example.ftmstreadmill.ui.common.BeltProfile
+import com.example.ftmstreadmill.ui.common.Entrance
 import com.example.ftmstreadmill.ui.common.SettingsAction
+import com.example.ftmstreadmill.ui.common.rememberAnimationsOn
+import com.example.ftmstreadmill.ui.common.rememberEntrance
+import com.example.ftmstreadmill.ui.common.sinkWhenPressed
 import com.example.ftmstreadmill.ui.theme.Ftms
 import com.example.ftmstreadmill.ui.theme.Numerals
 import com.example.ftmstreadmill.ui.theme.PrimaryButtonShape
 import com.example.ftmstreadmill.workout.ProgramScheduler
+import com.example.ftmstreadmill.ui.workouts.IMPORT_TYPES
+import com.example.ftmstreadmill.workout.io.WorkoutJson
 import com.example.ftmstreadmill.workout.model.Program
 import com.example.ftmstreadmill.workout.model.ProgramItem
 import com.example.ftmstreadmill.workout.model.ProgramProgress
@@ -110,6 +120,7 @@ fun ProgramsScreen(
     onNewProgram: () -> Unit,
     onEditProgram: (Long) -> Unit,
     onEditRun: (Long) -> Unit,
+    onImport: (Uri) -> Unit,
 ) {
     val viewModel = hiltViewModel<ProgramsViewModel>()
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -117,11 +128,31 @@ fun ProgramsScreen(
     val snackbar = remember { SnackbarHostState() }
     val res = LocalResources.current
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+    val entrance = rememberEntrance(ready = !state.loading)
     var sheet by remember { mutableStateOf<ProgramSheet?>(null) }
+    var mark by remember { mutableStateOf<RunMark?>(null) }
+    val animationsOn = rememberAnimationsOn()
     var showBusy by remember { mutableStateOf(false) }
     var confirmRestart by remember { mutableStateOf(false) }
     val program = state.selected
     val progress = state.progress
+
+    val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(WorkoutJson.MIME_TYPE)) { uri ->
+        viewModel.writeExport(uri)
+    }
+    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(onImport) }
+    LaunchedEffect(viewModel) {
+        viewModel.messages.collect { message ->
+            snackbar.showSnackbar(
+                res.getString(
+                    when (message) {
+                        ProgramsMessage.EXPORTED -> R.string.program_exported
+                        ProgramsMessage.EXPORT_FAILED -> R.string.export_failed
+                    },
+                ),
+            )
+        }
+    }
 
     fun startRun(item: ProgramItem) {
         sheet = null
@@ -134,6 +165,14 @@ fun ProgramsScreen(
         }
     }
 
+    // The change on the wall starts when the run itself has changed.
+    val marked = mark?.takeIf { m -> program?.items?.any { it.id == m.itemId && it.done == m.done } == true }
+    LaunchedEffect(marked) {
+        if (marked == null) return@LaunchedEffect
+        marked.play()
+        mark = null
+    }
+
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
@@ -141,16 +180,16 @@ fun ProgramsScreen(
                 title = { ProgramSwitcher(state, onSelect = viewModel::select, onStartPreset = { viewModel.startPreset(it) }, onNewProgram = onNewProgram) },
                 actions = {
                     SettingsAction(onOpenSettings)
-                    if (program != null) {
-                        ProgramMenu(
-                            program = program,
-                            onEdit = { onEditProgram(program.id) },
-                            onActivate = { viewModel.activate(program.id) },
-                            onPause = { viewModel.pause(program.id) },
-                            onRestart = { confirmRestart = true },
-                            onDelete = { viewModel.delete(program.id, res.getString(R.string.program_deleted, program.name)) },
-                        )
-                    }
+                    ProgramMenu(
+                        program = program,
+                        onEdit = { onEditProgram(it.id) },
+                        onActivate = { viewModel.activate(it.id) },
+                        onPause = { viewModel.pause(it.id) },
+                        onRestart = { confirmRestart = true },
+                        onImport = { importLauncher.launch(IMPORT_TYPES) },
+                        onExport = { exportLauncher.launch(viewModel.prepareExport(it)) },
+                        onDelete = { viewModel.delete(it.id, res.getString(R.string.program_deleted, it.name)) },
+                    )
                 },
                 scrollBehavior = scrollBehavior,
             )
@@ -165,6 +204,8 @@ fun ProgramsScreen(
                 program = program,
                 progress = progress,
                 padding = padding,
+                entrance = entrance,
+                change = marked?.change,
                 onStart = ::startRun,
                 onOpenRun = { sheet = ProgramSheet.Run(it.id) },
                 onSchedule = { sheet = ProgramSheet.Schedule },
@@ -196,6 +237,7 @@ fun ProgramsScreen(
                 },
                 onSetDone = { done ->
                     sheet = null
+                    if (animationsOn) mark = RunMark(item.id, done, inColor = item.id == progress?.next?.id)
                     viewModel.setDone(item, done)
                     val name = runNameFor(res, item)
                     scope.launch {
@@ -309,27 +351,40 @@ private fun ProgramSwitcher(state: ProgramsUiState, onSelect: (Long) -> Unit, on
     }
 }
 
+/** With no [program] yet, the menu only imports one. */
 @Composable
 private fun ProgramMenu(
-    program: Program,
-    onEdit: () -> Unit,
-    onActivate: () -> Unit,
-    onPause: () -> Unit,
+    program: Program?,
+    onEdit: (Program) -> Unit,
+    onActivate: (Program) -> Unit,
+    onPause: (Program) -> Unit,
     onRestart: () -> Unit,
-    onDelete: () -> Unit,
+    onImport: () -> Unit,
+    onExport: (Program) -> Unit,
+    onDelete: (Program) -> Unit,
 ) {
     var open by remember { mutableStateOf(false) }
     Box {
         IconButton(onClick = { open = true }) { Icon(Icons.Default.MoreVert, stringResource(R.string.menu)) }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            DropdownMenuItem(text = { Text(stringResource(R.string.program_edit)) }, onClick = { open = false; onEdit() })
-            when (program.status) {
-                ProgramStatus.ACTIVE -> DropdownMenuItem(text = { Text(stringResource(R.string.program_pause)) }, onClick = { open = false; onPause() })
-                ProgramStatus.PAUSED -> DropdownMenuItem(text = { Text(stringResource(R.string.program_make_active)) }, onClick = { open = false; onActivate() })
-                ProgramStatus.FINISHED -> Unit
+            if (program != null) {
+                DropdownMenuItem(text = { Text(stringResource(R.string.program_edit)) }, onClick = { open = false; onEdit(program) })
+                when (program.status) {
+                    ProgramStatus.ACTIVE -> DropdownMenuItem(text = { Text(stringResource(R.string.program_pause)) }, onClick = { open = false; onPause(program) })
+                    ProgramStatus.PAUSED -> DropdownMenuItem(text = { Text(stringResource(R.string.program_make_active)) }, onClick = { open = false; onActivate(program) })
+                    ProgramStatus.FINISHED -> Unit
+                }
+                DropdownMenuItem(text = { Text(stringResource(R.string.program_restart)) }, onClick = { open = false; onRestart() })
+                // A program whose runs can't be read has no plan to export.
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.export)) },
+                    onClick = { open = false; onExport(program) },
+                    enabled = program.items.isNotEmpty(),
+                )
+                DropdownMenuItem(text = { Text(stringResource(R.string.program_delete)) }, onClick = { open = false; onDelete(program) })
+                HorizontalDivider()
             }
-            DropdownMenuItem(text = { Text(stringResource(R.string.program_restart)) }, onClick = { open = false; onRestart() })
-            DropdownMenuItem(text = { Text(stringResource(R.string.program_delete)) }, onClick = { open = false; onDelete() })
+            DropdownMenuItem(text = { Text(stringResource(R.string.program_import)) }, onClick = { open = false; onImport() })
         }
     }
 }
@@ -375,6 +430,8 @@ private fun ProgramContent(
     program: Program,
     progress: ProgramProgress,
     padding: PaddingValues,
+    entrance: Entrance,
+    change: CellChange?,
     onStart: (ProgramItem) -> Unit,
     onOpenRun: (ProgramItem) -> Unit,
     onSchedule: () -> Unit,
@@ -389,7 +446,7 @@ private fun ProgramContent(
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 program.goal?.let { Text(it, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 StatusChip(program, progress, state.behindCount)
-                ProgramRuler(program, progress, Modifier.padding(top = 4.dp))
+                ProgramRuler(program, progress, Modifier.padding(top = 4.dp), entrance)
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     Text(stringResource(R.string.program_runs_done, progress.done, progress.total), style = MaterialTheme.typography.bodyMedium)
                     if (!progress.isFinished) {
@@ -412,7 +469,7 @@ private fun ProgramContent(
         }
         if (next != null) {
             item { SectionTitle(stringResource(R.string.program_up_next)) }
-            item { UpNextCard(next, program, state.today, onStart = { onStart(next) }) }
+            item { UpNextCard(next, program, state.today, entrance, onStart = { onStart(next) }) }
         } else {
             item { Text(stringResource(R.string.program_finished_body), style = MaterialTheme.typography.bodyLarge) }
         }
@@ -432,7 +489,7 @@ private fun ProgramContent(
             }
         }
         item { SectionTitle(stringResource(R.string.program_all_runs)) }
-        item { ProgramWall(program, progress, onOpen = onOpenRun) }
+        item { ProgramWall(program, progress, onOpen = onOpenRun, change = change) }
         item {
             Text(stringResource(R.string.program_all_runs_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -462,7 +519,7 @@ private fun BehindBanner(date: LocalDate, onMoveBack: () -> Unit, onRunNow: () -
 }
 
 @Composable
-private fun UpNextCard(item: ProgramItem, program: Program, today: LocalDate, onStart: () -> Unit) {
+private fun UpNextCard(item: ProgramItem, program: Program, today: LocalDate, entrance: Entrance, onStart: () -> Unit) {
     val plan = rememberPlan(item)
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
         Column(Modifier.padding(16.dp)) {
@@ -476,7 +533,7 @@ private fun UpNextCard(item: ProgramItem, program: Program, today: LocalDate, on
             (item.workout.description ?: item.workout.name).let {
                 Text(it, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = 8.dp, bottom = 12.dp))
             }
-            plan?.let { BeltProfile(it, Modifier.fillMaxWidth().height(56.dp), description = stringResource(R.string.profile_chart_description)) }
+            plan?.let { BeltProfile(it, Modifier.fillMaxWidth().height(56.dp), description = stringResource(R.string.profile_chart_description), entrance = entrance) }
             Button(onClick = onStart, shape = PrimaryButtonShape, modifier = Modifier.fillMaxWidth().padding(top = 16.dp).heightIn(min = 56.dp)) {
                 Icon(Icons.Default.PlayArrow, contentDescription = null)
                 Text(stringResource(R.string.program_start_run), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = 8.dp))
@@ -495,11 +552,13 @@ private fun whenText(item: ProgramItem, program: Program, today: LocalDate): Str
 
 @Composable
 private fun ScheduleRow(program: Program, onClick: () -> Unit) {
+    val interactions = remember { MutableInteractionSource() }
     Surface(
         onClick = onClick,
+        interactionSource = interactions,
         shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surfaceContainer,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().sinkWhenPressed(interactions),
     ) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(if (program.isScheduled) Icons.Outlined.Notifications else Icons.Outlined.CalendarMonth, contentDescription = null)
@@ -547,7 +606,7 @@ private fun RunSheet(
     onRepeatWeek: () -> Unit,
 ) {
     val plan = rememberPlan(item)
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 24.dp, end = 24.dp, bottom = 24.dp)) {
             Text(runName(item), style = MaterialTheme.typography.headlineSmall)
             val status = when {
@@ -576,21 +635,18 @@ private fun RunSheet(
             }
 
             if (!item.done && program.isScheduled) {
-                Text(stringResource(R.string.program_move_to), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 20.dp, bottom = 4.dp))
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    (0L..4L).map { today.plusDays(it) }.filter { it != item.plannedDate }.forEach { date ->
-                        OutlinedButton(onClick = { onMove(date) }) { Text(relativeDay(date, today)) }
-                    }
-                }
+                Text(stringResource(R.string.program_move_to), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 20.dp, bottom = 8.dp))
+                val earliest = remember(program.items, item.id, today) { ProgramScheduler.earliestMove(program.items, item.id, today) }
+                MoveDayButtons(planned = item.plannedDate, earliest = earliest, today = today, onMove = onMove)
             }
 
-            FlowRow(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            // Pulled left by the buttons' own padding, so their text lines up with the rest of the sheet.
+            FlowRow(Modifier.padding(top = 12.dp).offset(x = (-12).dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 TextButton(onClick = { onSetDone(!item.done) }) {
                     Text(stringResource(if (item.done) R.string.program_mark_not_done else R.string.program_mark_done))
                 }
                 TextButton(onClick = onRepeatWeek) {
-                    Icon(Icons.Outlined.Repeat, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Text(stringResource(R.string.program_repeat_week, weekLabel(item).lowercase(androidx.compose.ui.platform.LocalConfiguration.current.locales[0])), modifier = Modifier.padding(start = 6.dp))
+                    Text(stringResource(R.string.program_repeat_week, weekLabel(item).lowercase(androidx.compose.ui.platform.LocalConfiguration.current.locales[0])))
                 }
                 TextButton(onClick = onEdit) { Text(stringResource(R.string.program_edit_run)) }
             }

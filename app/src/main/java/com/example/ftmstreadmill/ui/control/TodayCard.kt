@@ -4,7 +4,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -20,7 +19,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -29,7 +27,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
@@ -43,9 +40,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.ftmstreadmill.R
 import com.example.ftmstreadmill.ui.common.BeltProfile
+import com.example.ftmstreadmill.ui.common.Entrance
 import com.example.ftmstreadmill.ui.programs.DoneBadge
+import com.example.ftmstreadmill.ui.programs.MoveDayButtons
 import com.example.ftmstreadmill.ui.programs.formatDay
-import com.example.ftmstreadmill.ui.programs.relativeDay
 import com.example.ftmstreadmill.ui.programs.rememberPlan
 import com.example.ftmstreadmill.ui.programs.runName
 import com.example.ftmstreadmill.ui.programs.weekLabel
@@ -72,6 +70,7 @@ fun TodayCard(
     onNotToday: (ProgramItem) -> Unit,
     onRunEarly: (ProgramItem) -> Unit,
     onDismissFinish: (Program) -> Unit,
+    entrance: Entrance? = null,
 ) {
     val finished = state.finished
     if (finished != null) {
@@ -123,6 +122,7 @@ fun TodayCard(
                     it,
                     Modifier.fillMaxWidth().padding(top = 8.dp).height(44.dp),
                     description = stringResource(R.string.profile_chart_description),
+                    entrance = entrance,
                 )
             }
             WeekStrip(ProgramToday.weekStrip(program.items, today, firstDayOfWeek()), Modifier.padding(vertical = 10.dp))
@@ -241,12 +241,11 @@ private fun FinishedCard(program: Program, onDismiss: () -> Unit) {
     }
 }
 
-/** Not today: moves the run to one of the next three days; the runs after it follow. */
-@OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+/** Not today: moves the run to a later day; the runs after it follow. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MoveRunSheet(item: ProgramItem, today: LocalDate, onMove: (LocalDate) -> Unit, onDismiss: () -> Unit) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val options = remember(today) { ProgramToday.moveOptions(today) }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         Column(
             Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 24.dp).navigationBarsPadding(),
@@ -261,11 +260,13 @@ fun MoveRunSheet(item: ProgramItem, today: LocalDate, onMove: (LocalDate) -> Uni
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
-                options.forEach { date ->
-                    FilterChip(selected = false, onClick = { onMove(date) }, label = { Text(relativeDay(date, today)) })
-                }
-            }
+            MoveDayButtons(
+                planned = item.plannedDate,
+                earliest = today.plusDays(1),
+                today = today,
+                onMove = onMove,
+                modifier = Modifier.padding(top = 8.dp),
+            )
         }
     }
 }

@@ -95,7 +95,6 @@ import com.example.ftmstreadmill.workout.model.SpeedUnit
 import com.example.ftmstreadmill.workout.model.SegmentEnd
 import com.example.ftmstreadmill.ui.common.DurationEditDialog
 import com.example.ftmstreadmill.ui.common.NumberEditDialog
-import com.example.ftmstreadmill.ui.common.BeltProfile
 import com.example.ftmstreadmill.ui.common.Units
 import com.example.ftmstreadmill.ui.common.ValueStepper
 import com.example.ftmstreadmill.ui.common.WorkoutFormat
@@ -184,7 +183,7 @@ fun WorkoutEditorScreen(route: Route.Editor, onClose: () -> Unit, onSaved: (Long
             Surface(tonalElevation = 1.dp) {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
                     if (plan != null && plan.segments.isNotEmpty()) {
-                        BeltProfile(plan, Modifier.fillMaxWidth().height(56.dp), description = stringResource(R.string.profile_chart_description))
+                        GlidingBelt(plan, stringResource(R.string.profile_chart_description), Modifier.fillMaxWidth().height(56.dp))
                         Text(workoutStats(plan, imperial), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 6.dp))
                     }
                 }
@@ -393,6 +392,7 @@ private fun SegmentFields(
                 onDecrease = { viewModel.stepDuration(segment.key, up = false) },
                 onIncrease = { viewModel.stepDuration(segment.key, up = true) },
                 onEdit = { onEdit(Field.DURATION) },
+                amount = segment.durationSec.toDouble(),
             )
             SegmentEnd.DISTANCE -> ValueStepper(
                 label = stringResource(R.string.ends_distance),
@@ -401,6 +401,7 @@ private fun SegmentFields(
                 onDecrease = { viewModel.stepDistance(segment.key, up = false) },
                 onIncrease = { viewModel.stepDistance(segment.key, up = true) },
                 onEdit = { onEdit(Field.DISTANCE) },
+                amount = segment.distance,
             )
             SegmentEnd.OPEN -> Text(
                 stringResource(R.string.ends_skip_hint),
@@ -415,6 +416,7 @@ private fun SegmentFields(
             onDecrease = { viewModel.stepSpeed(segment.key, up = false) },
             onIncrease = { viewModel.stepSpeed(segment.key, up = true) },
             onEdit = { onEdit(Field.SPEED) },
+            amount = segment.speed,
         )
         ValueStepper(
             label = stringResource(R.string.metric_incline),
@@ -423,6 +425,7 @@ private fun SegmentFields(
             onDecrease = { viewModel.stepIncline(segment.key, up = false) },
             onIncrease = { viewModel.stepIncline(segment.key, up = true) },
             onEdit = { onEdit(Field.INCLINE) },
+            amount = segment.incline,
         )
         if (segment.ends == SegmentEnd.DISTANCE && segment.speed > 0) {
             val units = if (imperial) SpeedUnit.MPH else SpeedUnit.KMH
@@ -619,6 +622,7 @@ private fun RepeatCard(
                 onIncrease = { viewModel.setRepeatTimes(repeat.key, repeat.times + 1) },
                 compact = true,
                 modifier = Modifier.width(160.dp),
+                amount = repeat.times.toDouble(),
             )
             IconButton(onClick = { viewModel.duplicate(repeat.key) }) {
                 Icon(Icons.Default.ContentCopy, stringResource(R.string.duplicate))

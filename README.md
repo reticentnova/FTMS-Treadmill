@@ -196,14 +196,15 @@ To export one workout, open it in History and tap **Send to Health Connect**. Th
 - **Export a workout from History**: open it and tap the **share** icon. Choose **TCX** (Strava, Garmin Connect and most apps), **FIT** (Garmin and Zwift) or **CSV** (spreadsheets; columns use your units), or **Share summary image** to send a picture of the workout.
 - **Back up everything**: **Settings** → **Backup** → **Back up** saves your workouts and history to one file. **Restore** adds back anything that's missing; restoring the same file twice doesn't create duplicates.
 
-## Importing and exporting workouts
+## Importing and exporting workouts and programs
 
-Workouts are stored as plain JSON files, so you can back them up, share them, or write your own.
+Workouts and programs are saved as plain JSON files, so you can back them up, share them, or write your own.
 
 - **Export one workout** from its **⋮** menu, or **Export all workouts** from the **⋮** menu on the Workouts tab.
-- **Import** with the import icon on the Workouts tab, or by opening or sharing a `.json` workout file with FTMS Treadmill from your file manager, browser or messaging app.
+- **Export a program** from the **⋮** menu on the Programs tab. The file holds the plan, not your progress, and leaves out weeks you repeated.
+- **Import** from the **⋮** menu on the Workouts or Programs tab, or by opening or sharing a `.json` workout or program file with FTMS Treadmill from your file manager, browser or messaging app. An imported program starts paused; choose **Make active** in its **⋮** menu to begin.
 
-### File format
+### Workout file format
 
 ```json
 {
