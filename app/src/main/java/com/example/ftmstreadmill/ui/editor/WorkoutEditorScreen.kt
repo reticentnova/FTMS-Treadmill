@@ -3,6 +3,30 @@ package com.example.ftmstreadmill.ui.editor
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.VisibilityThreshold
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SwipeToDismissBoxDefaults
+import androidx.compose.material3.SwipeToDismissBoxState
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.snapshots.SnapshotStateMap
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.unit.IntOffset
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -22,7 +46,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -43,7 +66,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
@@ -63,7 +85,6 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -123,21 +144,30 @@ fun WorkoutEditorScreen(route: Route.Editor, onClose: () -> Unit, onSaved: (Long
 
     BackHandler(enabled = state.dirty) { confirmDiscard = true }
 
+    var notice by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(viewModel) {
         viewModel.messages.collect { message ->
-            when (message) {
-                is EditorMessage.Removed -> {
-                    val result = snackbar.showSnackbar(
-                        resources.getString(R.string.interval_removed),
-                        actionLabel = resources.getString(R.string.undo),
-                        withDismissAction = true,
-                    )
-                    if (result == SnackbarResult.ActionPerformed) viewModel.undoRemove()
-                }
-                EditorMessage.NameMissing -> snackbar.showSnackbar(resources.getString(R.string.editor_name_missing))
-                EditorMessage.NeedsInterval -> snackbar.showSnackbar(resources.getString(R.string.editor_needs_interval))
-                is EditorMessage.Invalid -> snackbar.showSnackbar(message.reason, withDismissAction = true)
+            notice = when (message) {
+                EditorMessage.NameMissing -> resources.getString(R.string.editor_name_missing)
+                EditorMessage.NeedsInterval -> resources.getString(R.string.editor_needs_interval)
+                is EditorMessage.Invalid -> message.reason
             }
+        }
+    }
+    // One message at a time: a new one replaces what's showing, and Undo comes back after it.
+    val removal = state.removals.lastOrNull()
+    LaunchedEffect(notice, removal?.id) {
+        val text = notice
+        if (text != null) {
+            snackbar.showSnackbar(text, withDismissAction = true, duration = SnackbarDuration.Long)
+            notice = null
+        } else if (removal != null) {
+            val result = snackbar.showSnackbar(
+                resources.getString(if (removal.step is DraftRepeat) R.string.block_removed else R.string.interval_removed),
+                actionLabel = resources.getString(R.string.undo),
+                withDismissAction = true,
+            )
+            if (result == SnackbarResult.ActionPerformed) viewModel.undoRemove() else viewModel.forgetRemovals()
         }
     }
 
@@ -174,8 +204,33 @@ fun WorkoutEditorScreen(route: Route.Editor, onClose: () -> Unit, onSaved: (Long
         val reorderState = rememberReorderableLazyListState(listState) { from, to ->
             val fromKey = from.key as? Long ?: return@rememberReorderableLazyListState
             val toKey = to.key as? Long ?: return@rememberReorderableLazyListState
-            viewModel.move(fromKey, toKey)
-            haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
+            if (viewModel.move(fromKey, toKey)) haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
+        }
+        var dragKey by remember { mutableStateOf<Long?>(null) }
+        // Every block folds to its header while one is dragged.
+        val folded = draft.steps.any { it is DraftRepeat && it.key == dragKey }
+        val rows = remember(draft.steps, folded) { draft.steps.toRows(folded) }
+        val places = remember { mutableStateMapOf<Long, RowPlace>() }
+        // Rows glide when they change places. While one opens or closes, the rows below stay right behind it instead.
+        val rowKeys = rows.map { it.key }
+        val gliding = remember(rowKeys) { mutableStateOf(true) }
+        LaunchedEffect(rowKeys) {
+            delay(GLIDE_MS)
+            gliding.value = false
+        }
+        fun startDrag(row: EditorRow) {
+            dragKey = row.key
+            viewModel.collapse()
+            haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
+            if (row is EditorRow.BlockStart) {
+                // Folding the blocks above must not move the dragged one off the screen.
+                val offset = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == row.key }?.offset ?: return
+                listState.requestScrollToItem(ROWS_BEFORE_STEPS + draft.steps.indexOfFirst { it.key == row.key }, -offset)
+            }
+        }
+        fun stopDrag() {
+            dragKey = null
+            haptics.performHapticFeedback(HapticFeedbackType.GestureEnd)
         }
 
         Column(Modifier.fillMaxSize().padding(padding).imePadding()) {
@@ -191,12 +246,11 @@ fun WorkoutEditorScreen(route: Route.Editor, onClose: () -> Unit, onSaved: (Long
             LazyColumn(
                 state = listState,
                 contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
                 // Readable line lengths on tablets and unfolded phones.
                 modifier = Modifier.fillMaxSize().wrapContentWidth().widthIn(max = 640.dp),
             ) {
                 item(key = "name") {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier.padding(bottom = ROW_GAP), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(
                             value = draft.name,
                             onValueChange = viewModel::setName,
@@ -234,55 +288,69 @@ fun WorkoutEditorScreen(route: Route.Editor, onClose: () -> Unit, onSaved: (Long
                     Text(
                         stringResource(R.string.intervals),
                         style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.padding(top = 8.dp),
+                        modifier = Modifier.padding(top = 8.dp, bottom = ROW_GAP),
                     )
                 }
-                var number = 0
-                val numbers = draft.steps.associate { step ->
-                    val first = number + 1
-                    number += when (step) {
-                        is DraftInterval -> 1
-                        is DraftRepeat -> step.intervals.size * step.times
+                itemsIndexed(rows, key = { _, row -> row.key }) { i, row ->
+                    val blockKey = when (row) {
+                        is EditorRow.Interval -> row.blockKey
+                        is EditorRow.BlockStart -> row.repeat.key.takeIf { !folded }
+                        is EditorRow.BlockEnd -> row.repeat.key
                     }
-                    step.key to first
-                }
-                items(draft.steps, key = { it.key }) { step ->
-                    ReorderableItem(reorderState, key = step.key) { dragging ->
-                        val handle = Modifier.draggableHandle(
-                            onDragStarted = { haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate) },
-                            onDragStopped = { haptics.performHapticFeedback(HapticFeedbackType.GestureEnd) },
-                        )
-                        SwipeToDelete(onDelete = { viewModel.remove(step.key) }) {
-                            when (step) {
-                                is DraftInterval -> IntervalCard(
-                                    segment = step.segment,
-                                    title = step.segment.name.ifBlank { stringResource(R.string.segment_interval_n, numbers[step.key] ?: 0) },
-                                    expanded = state.expandedKey == step.key,
-                                    imperial = imperial,
-                                    dragging = dragging,
-                                    handle = handle,
-                                    onToggle = { viewModel.toggleExpanded(step.key) },
-                                ) {
-                                    NameField(step.segment, viewModel)
-                                    SegmentFields(step.segment, unit, viewModel, onEdit = { editing = EditTarget(step.key, it, step.segment) })
-                                    ItemActions(onDuplicate = { viewModel.duplicate(step.key) }, onDelete = { viewModel.remove(step.key) })
+                    // The dragged row leaves its place, so the row above it fills in the block behind it.
+                    val below = rows.drop(i + 1).firstOrNull { it.key != dragKey }
+                    val backdrop = if (blockKey == null || row.key == dragKey) Modifier else Modifier.blockBackdrop(
+                        row,
+                        nextKey = below?.key.takeIf { row !is EditorRow.BlockEnd },
+                        places = places,
+                    )
+                    val bottom = if (blockKey != null && row !is EditorRow.BlockEnd) 0.dp else ROW_GAP
+                    ReorderableItem(
+                        reorderState,
+                        key = row.key,
+                        enabled = row !is EditorRow.BlockEnd || !folded,
+                        modifier = Modifier.padding(bottom = bottom).then(backdrop),
+                        animateItemModifier = Modifier.animateItem(placementSpec = glide(gliding.value)),
+                    ) { dragging ->
+                        val handle = Modifier.draggableHandle(onDragStarted = { startDrag(row) }, onDragStopped = { stopDrag() })
+                        when (row) {
+                            is EditorRow.Interval -> {
+                                val segment = row.segment
+                                val inset by animateDpAsState(if (row.blockKey != null) 12.dp else 0.dp)
+                                Box(Modifier.padding(horizontal = inset).padding(bottom = if (row.blockKey != null) 8.dp else 0.dp)) {
+                                    SwipeToDelete(onDelete = { viewModel.remove(row.key) }) {
+                                        IntervalCard(
+                                            segment = segment,
+                                            title = segment.name.ifBlank { stringResource(R.string.segment_interval_n, row.number) },
+                                            expanded = state.expandedKey == row.key,
+                                            imperial = imperial,
+                                            dragging = dragging,
+                                            handle = handle,
+                                            onToggle = { viewModel.toggleExpanded(row.key) },
+                                        ) {
+                                            NameField(segment, viewModel)
+                                            SegmentFields(segment, unit, viewModel, onEdit = { editing = EditTarget(row.key, it, segment) })
+                                            ItemActions(onDuplicate = { viewModel.duplicate(row.key) }, onDelete = { viewModel.remove(row.key) }) {
+                                                if (row.blockKey != null) {
+                                                    IconButton(onClick = { viewModel.moveInRepeat(row.key, -1) }, enabled = row.index > 0) {
+                                                        Icon(Icons.Default.ArrowUpward, stringResource(R.string.move_up))
+                                                    }
+                                                    IconButton(onClick = { viewModel.moveInRepeat(row.key, 1) }, enabled = row.index < row.siblings - 1) {
+                                                        Icon(Icons.Default.ArrowDownward, stringResource(R.string.move_down))
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
                                 }
-                                is DraftRepeat -> RepeatCard(
-                                    repeat = step,
-                                    firstNumber = numbers[step.key] ?: 1,
-                                    state = state,
-                                    unit = unit,
-                                    dragging = dragging,
-                                    handle = handle,
-                                    viewModel = viewModel,
-                                    onEdit = { key, field, seg -> editing = EditTarget(key, field, seg) },
-                                )
                             }
+                            is EditorRow.BlockStart -> BlockHeader(row.repeat, folded, dragging, handle, viewModel)
+                            is EditorRow.BlockEnd -> BlockFooter(row.repeat, viewModel)
                         }
                     }
                 }
                 item(key = "add") {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.animateItem(placementSpec = glide(gliding.value)).fillMaxWidth().padding(bottom = ROW_GAP)) {
                         FilledTonalButton(onClick = viewModel::addInterval, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
                             Icon(Icons.Default.Add, contentDescription = null)
                             Text(stringResource(R.string.add_interval), modifier = Modifier.padding(start = 6.dp))
@@ -295,6 +363,7 @@ fun WorkoutEditorScreen(route: Route.Editor, onClose: () -> Unit, onSaved: (Long
                 }
                 item(key = "cooldown") {
                     BookendCard(
+                        modifier = Modifier.animateItem(placementSpec = glide(gliding.value)),
                         title = stringResource(R.string.segment_cooldown),
                         enabled = draft.cooldownEnabled,
                         onEnabledChange = viewModel::setCooldownEnabled,
@@ -466,17 +535,20 @@ private fun ItemActions(onDuplicate: () -> Unit, onDelete: () -> Unit, extra: @C
     }
 }
 
-/** Swipe left to delete; the parent shows an Undo snackbar. */
+/** Swipe left to delete; the screen shows an Undo snackbar. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SwipeToDelete(onDelete: () -> Unit, content: @Composable () -> Unit) {
-    val dismissState = rememberSwipeToDismissBoxState()
+    // Not saved: an interval that Undo brings back would come back swiped away, and delete itself again.
+    val threshold = SwipeToDismissBoxDefaults.positionalThreshold
+    val dismissState = remember { SwipeToDismissBoxState(SwipeToDismissBoxValue.Settled, threshold) }
     SwipeToDismissBox(
         state = dismissState,
         enableDismissFromStartToEnd = false,
         onDismiss = { if (it == SwipeToDismissBoxValue.EndToStart) onDelete() },
         backgroundContent = {
-            Box(
+            // Only there during a swipe, so it can't show around a card that is changing size.
+            if (dismissState.dismissDirection != SwipeToDismissBoxValue.Settled) Box(
                 Modifier
                     .fillMaxSize()
                     .background(MaterialTheme.colorScheme.errorContainer, RoundedCornerShape(12.dp))
@@ -499,10 +571,11 @@ private fun BookendCard(
     expanded: Boolean,
     imperial: Boolean,
     onToggle: () -> Unit,
+    modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
     Card(
-        modifier = Modifier.fillMaxWidth().animateContentSize(),
+        modifier = modifier.fillMaxWidth().padding(bottom = ROW_GAP),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
     ) {
         Row(
@@ -521,7 +594,7 @@ private fun BookendCard(
             Switch(checked = enabled, onCheckedChange = onEnabledChange, modifier = Modifier.semantics { contentDescription = title })
         }
         AnimatedVisibility(enabled && expanded) {
-            Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) { content() }
+            Column(Modifier.animateContentSize().padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) { content() }
         }
     }
 }
@@ -534,33 +607,28 @@ private fun IntervalCard(
     expanded: Boolean,
     imperial: Boolean,
     dragging: Boolean,
-    handle: Modifier?,
+    handle: Modifier,
     onToggle: () -> Unit,
-    nested: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    // Flat tiles like the rest of the app; a shadow only while being dragged.
+    // Flat tiles like the rest of the app. Lighter and with a shadow only while dragged, to stand out from the ones below.
     Card(
-        modifier = Modifier.fillMaxWidth().animateContentSize(),
-        colors = CardDefaults.cardColors(containerColor = colors.surfaceContainer),
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = if (dragging) colors.surfaceBright else colors.surfaceContainer),
         elevation = CardDefaults.cardElevation(defaultElevation = if (dragging) 8.dp else 0.dp),
     ) {
         Row(
             Modifier.fillMaxWidth().clickable(onClick = onToggle).padding(vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (handle != null) {
-                val label = stringResource(R.string.reorder)
-                Icon(
-                    Icons.Default.DragHandle,
-                    contentDescription = null,
-                    tint = colors.onSurfaceVariant,
-                    modifier = handle.padding(horizontal = 12.dp).size(24.dp).semantics { contentDescription = label },
-                )
-            } else {
-                Spacer(Modifier.width(16.dp))
-            }
+            val label = stringResource(R.string.reorder)
+            Icon(
+                Icons.Default.DragHandle,
+                contentDescription = null,
+                tint = colors.onSurfaceVariant,
+                modifier = handle.padding(horizontal = 12.dp).size(24.dp).semantics { contentDescription = label },
+            )
             Column(Modifier.weight(1f).padding(start = 4.dp)) {
                 Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(draftSummary(segment, imperial), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
@@ -572,31 +640,27 @@ private fun IntervalCard(
             )
         }
         AnimatedVisibility(expanded) {
-            Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.animateContentSize().padding(start = 16.dp, end = 16.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 content()
             }
         }
     }
 }
 
+/** The top of a repeat block. [folded] to a card of its own while a block is dragged. */
 @Suppress("ModifierParameter")
 @Composable
-private fun RepeatCard(
-    repeat: DraftRepeat,
-    firstNumber: Int,
-    state: EditorUiState,
-    unit: String,
-    dragging: Boolean,
-    handle: Modifier,
-    viewModel: WorkoutEditorViewModel,
-    onEdit: (Long, Field, DraftSegment) -> Unit,
-) {
+private fun BlockHeader(repeat: DraftRepeat, folded: Boolean, dragging: Boolean, handle: Modifier, viewModel: WorkoutEditorViewModel) {
     val colors = MaterialTheme.colorScheme
-    Card(
-        modifier = Modifier.fillMaxWidth().animateContentSize(),
-        // Opaque, so SwipeToDelete's red background can't show through the card.
-        colors = CardDefaults.cardColors(containerColor = colors.surfaceContainerHigh),
-        elevation = CardDefaults.cardElevation(defaultElevation = if (dragging) 8.dp else 0.dp),
+    Surface(
+        color = when {
+            dragging -> colors.surfaceBright
+            folded -> colors.surfaceContainerHigh
+            else -> Color.Transparent
+        },
+        contentColor = colors.onSurface,
+        shape = MaterialTheme.shapes.medium,
+        shadowElevation = if (dragging) 8.dp else 0.dp,
     ) {
         Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             val label = stringResource(R.string.reorder)
@@ -628,47 +692,71 @@ private fun RepeatCard(
                 Icon(Icons.Default.ContentCopy, stringResource(R.string.duplicate))
             }
         }
-        Column(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            repeat.intervals.forEachIndexed { i, segment ->
-                IntervalCard(
-                    segment = segment,
-                    title = segment.name.ifBlank { stringResource(R.string.segment_interval_n, firstNumber + i) },
-                    expanded = state.expandedKey == segment.key,
-                    imperial = state.imperial,
-                    dragging = false,
-                    handle = null,
-                    onToggle = { viewModel.toggleExpanded(segment.key) },
-                    nested = true,
-                ) {
-                    NameField(segment, viewModel)
-                    SegmentFields(segment, unit, viewModel, onEdit = { onEdit(segment.key, it, segment) })
-                    ItemActions(
-                        onDuplicate = { viewModel.duplicate(segment.key) },
-                        onDelete = { viewModel.remove(segment.key) },
-                    ) {
-                        IconButton(onClick = { viewModel.moveInRepeat(segment.key, -1) }, enabled = i > 0) {
-                            Icon(Icons.Default.ArrowUpward, stringResource(R.string.move_up))
-                        }
-                        IconButton(onClick = { viewModel.moveInRepeat(segment.key, 1) }, enabled = i < repeat.intervals.lastIndex) {
-                            Icon(Icons.Default.ArrowDownward, stringResource(R.string.move_down))
-                        }
-                    }
-                }
+    }
+}
+
+@Composable
+private fun BlockFooter(repeat: DraftRepeat, viewModel: WorkoutEditorViewModel) {
+    Column(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp)) {
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        Row(horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+            TextButton(onClick = { viewModel.addToRepeat(repeat.key) }) {
+                Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                Text(stringResource(R.string.add_to_block), modifier = Modifier.padding(start = 6.dp))
             }
-            HorizontalDivider(color = colors.outlineVariant)
-            Row(horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                TextButton(onClick = { viewModel.addToRepeat(repeat.key) }) {
-                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Text(stringResource(R.string.add_to_block), modifier = Modifier.padding(start = 6.dp))
-                }
-                TextButton(onClick = { viewModel.remove(repeat.key) }) {
-                    Icon(Icons.Outlined.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Text(stringResource(R.string.delete_block), modifier = Modifier.padding(start = 6.dp))
-                }
+            TextButton(onClick = { viewModel.remove(repeat.key) }) {
+                Icon(Icons.Outlined.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
+                Text(stringResource(R.string.delete_block), modifier = Modifier.padding(start = 6.dp))
             }
         }
     }
 }
+
+/** Where a row is on the screen. Only the space between two rows is read, so scrolling changes nothing. */
+@Stable
+private class RowPlace {
+    var top by mutableFloatStateOf(0f)
+    var bottom by mutableFloatStateOf(0f)
+}
+
+/**
+ * Draws a repeat block's background behind one of its rows and on down to the row [nextKey], so the block stays in one
+ * piece while its rows glide or one is dragged away.
+ */
+@Composable
+private fun Modifier.blockBackdrop(row: EditorRow, nextKey: Long?, places: SnapshotStateMap<Long, RowPlace>): Modifier {
+    val color = MaterialTheme.colorScheme.surfaceContainerHigh
+    val place = remember(row.key) { RowPlace() }
+    DisposableEffect(row.key) {
+        places[row.key] = place
+        onDispose { if (places[row.key] === place) places.remove(row.key) }
+    }
+    val gap by remember(nextKey, place) {
+        derivedStateOf { nextKey?.let(places::get)?.let { (it.top - place.bottom).coerceAtLeast(0f) } ?: 0f }
+    }
+    return onGloballyPositioned {
+        place.top = it.positionInRoot().y
+        place.bottom = place.top + it.size.height
+    }.drawBehind {
+        val corner = CornerRadius(12.dp.toPx())
+        val top = if (row is EditorRow.BlockStart) corner else CornerRadius.Zero
+        val bottom = if (row is EditorRow.BlockEnd) corner else CornerRadius.Zero
+        val shape = Path().apply { addRoundRect(RoundRect(0f, 0f, size.width, size.height + gap, top, top, bottom, bottom)) }
+        drawPath(shape, color)
+    }
+}
+
+/** Null puts a row straight where it belongs. */
+private fun glide(on: Boolean): FiniteAnimationSpec<IntOffset>? =
+    if (on) spring(stiffness = Spring.StiffnessMediumLow, visibilityThreshold = IntOffset.VisibilityThreshold) else null
+
+private val ROW_GAP = 12.dp
+
+/** Long enough for rows to settle after one is added, deleted or moved. */
+private const val GLIDE_MS = 600L
+
+/** The name, the warmup and the Intervals title. */
+private const val ROWS_BEFORE_STEPS = 3
 
 /** "2:00, 3.5 mph, 6%" for a draft, whose speed is already in display units. */
 @Composable

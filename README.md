@@ -112,7 +112,8 @@ In the editor:
 - Turn the **Warmup** and **Cooldown** on or off, and tap them to change their duration, speed and incline.
 - Tap **+ Interval** to add a single interval, or **Repeat block** to add a group of intervals that repeats. Use **−** / **+** on a block to set how many times it repeats.
 - Tap an interval to expand it. Under **Ends after**, choose **Time**, **Distance** or **When I skip**, then set the length, speed and incline. A distance interval shows roughly how long it takes at that speed; a **When I skip** interval runs until you tap **Skip** on the run screen.
-- Drag the **═** handle to reorder intervals.
+- Drag the **═** handle to reorder intervals, or to move one into or out of a repeat block. A block always keeps at least one interval.
+- Swipe an interval left to delete it. **Undo** brings back deleted intervals one at a time, the latest first.
 - The profile chart at the top updates as you edit.
 
 Tap **Save** when you're done. If you close the editor without saving, the app asks before throwing away your changes.

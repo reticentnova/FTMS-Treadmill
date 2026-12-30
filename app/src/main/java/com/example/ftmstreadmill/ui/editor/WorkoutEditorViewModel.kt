@@ -37,6 +37,8 @@ data class EditorUiState(
     val dirty: Boolean = false,
     val nameError: Boolean = false,
     val saving: Boolean = false,
+    /** Deleted steps that Undo can still bring back, the latest last. */
+    val removals: List<Removal> = emptyList(),
     val speedMin: Double = 0.5,
     val speedMax: Double = 20.0,
     val inclineMin: Double = 0.0,
@@ -53,7 +55,6 @@ sealed interface EditorMessage {
     data class Invalid(val reason: String) : EditorMessage
     data object NameMissing : EditorMessage
     data object NeedsInterval : EditorMessage
-    data class Removed(val label: String?) : EditorMessage
 }
 
 @HiltViewModel(assistedFactory = WorkoutEditorViewModel.Factory::class)
@@ -80,9 +81,7 @@ class WorkoutEditorViewModel @AssistedInject constructor(
     private var nextKey = 1L
     private fun key() = nextKey++
 
-    /** Last removed step and where it was, for Undo. */
-    private var removed: Pair<Int, DraftStep>? = null
-    private var removedFromRepeat: Triple<Long, Int, DraftSegment>? = null
+    private var nextRemoval = 1L
 
     init {
         viewModelScope.launch { load(controller) }
@@ -139,6 +138,9 @@ class WorkoutEditorViewModel @AssistedInject constructor(
     fun setWarmupEnabled(value: Boolean) = edit { it.copy(warmupEnabled = value) }
 
     fun setCooldownEnabled(value: Boolean) = edit { it.copy(cooldownEnabled = value) }
+
+    /** A row is dragged by its title alone, so it fits between the others. */
+    fun collapse() = _state.update { it.copy(expandedKey = null) }
 
     fun toggleExpanded(key: Long) = _state.update { it.copy(expandedKey = if (it.expandedKey == key) null else key) }
 
@@ -276,56 +278,28 @@ class WorkoutEditorViewModel @AssistedInject constructor(
     }
 
     fun remove(key: Long) {
-        val draft = _state.value.draft ?: return
-        val index = draft.steps.indexOfFirst { it.key == key }
-        if (index >= 0) {
-            val step = draft.steps[index]
-            removed = index to step
-            removedFromRepeat = null
-            edit { d -> d.copy(steps = d.steps.filterNot { it.key == key }) }
-            viewModelScope.launch { _messages.send(EditorMessage.Removed((step as? DraftInterval)?.segment?.name)) }
-            return
-        }
-        val repeat = draft.steps.filterIsInstance<DraftRepeat>().firstOrNull { r -> r.intervals.any { it.key == key } } ?: return
-        if (repeat.intervals.size == 1) {
-            remove(repeat.key)
-            return
-        }
-        val i = repeat.intervals.indexOfFirst { it.key == key }
-        removedFromRepeat = Triple(repeat.key, i, repeat.intervals[i])
-        removed = null
-        edit { d ->
-            d.copy(steps = d.steps.map { if (it.key == repeat.key && it is DraftRepeat) it.copy(intervals = it.intervals.filterNot { s -> s.key == key }) else it })
-        }
-        viewModelScope.launch { _messages.send(EditorMessage.Removed(repeat.intervals[i].name)) }
+        val removal = _state.value.draft?.steps?.removal(key, nextRemoval++) ?: return
+        edit { d -> d.copy(steps = d.steps.without(removal)) }
+        _state.update { it.copy(removals = it.removals + removal) }
     }
 
+    /** Brings back the last deleted step. The one deleted before it can be brought back next. */
     fun undoRemove() {
-        removed?.let { (index, step) ->
-            edit { d -> d.copy(steps = d.steps.toMutableList().apply { add(index.coerceAtMost(size), step) }) }
-        }
-        removedFromRepeat?.let { (repeatKey, index, segment) ->
-            edit { d ->
-                d.copy(
-                    steps = d.steps.map {
-                        if (it is DraftRepeat && it.key == repeatKey) {
-                            it.copy(intervals = it.intervals.toMutableList().apply { add(index.coerceAtMost(size), segment) })
-                        } else {
-                            it
-                        }
-                    },
-                )
-            }
-        }
-        removed = null
-        removedFromRepeat = null
+        val removal = _state.value.removals.lastOrNull() ?: return
+        edit { d -> d.copy(steps = d.steps.with(removal)) }
+        _state.update { it.copy(removals = it.removals - removal) }
     }
 
-    /** Drag-and-drop between top-level steps. */
-    fun move(fromKey: Long, toKey: Long) = edit { d ->
-        val from = d.steps.indexOfFirst { it.key == fromKey }
-        val to = d.steps.indexOfFirst { it.key == toKey }
-        if (from < 0 || to < 0) d else d.copy(steps = d.steps.toMutableList().apply { add(to, removeAt(from)) })
+    /** Undo was dismissed, so nothing is offered back anymore. */
+    fun forgetRemovals() = _state.update { it.copy(removals = emptyList()) }
+
+    /** Moves a dragged row to where another one is. Returns false if it can't go there. */
+    fun move(fromKey: Long, toKey: Long): Boolean {
+        val steps = _state.value.draft?.steps ?: return false
+        val moved = steps.moved(fromKey, toKey)
+        if (moved == steps) return false
+        edit { it.copy(steps = moved) }
+        return true
     }
 
     /** Moves an interval up or down inside its repeat block. */
