@@ -94,6 +94,7 @@
     <string name="move_down">Move down</string>
     <string name="reorder">Drag to reorder</string>
     <string name="interval_removed">Interval removed</string>
+    <string name="block_removed">Repeat block removed</string>
     <string name="editor_name_missing">Give the workout a name</string>
     <string name="editor_needs_interval">Add at least one interval</string>
     <string name="discard_changes_title">Discard changes?</string>

@@ -129,7 +129,7 @@ fun ValueStepper(
     }
 }
 
-/** A round tonal button that fires once on press and then repeatedly while held. */
+/** A round tonal button that fires once on a tap, or repeatedly while held. Scrolling from it does nothing. */
 @Composable
 fun RepeatButton(
     icon: ImageVector,
@@ -159,9 +159,10 @@ fun RepeatButton(
                         val down = awaitFirstDown()
                         val press = PressInteraction.Press(down.position)
                         interactions.tryEmit(press)
-                        current()
+                        var held = false
                         val repeater = launch {
                             delay(REPEAT_START_MS)
+                            held = true
                             while (true) {
                                 current()
                                 delay(REPEAT_EVERY_MS)
@@ -169,6 +170,8 @@ fun RepeatButton(
                         }
                         val up = waitForUpOrCancellation()
                         repeater.cancel()
+                        // Only once the finger lifts: until then this may be the start of a scroll, which cancels it.
+                        if (up != null && !held) current()
                         interactions.tryEmit(if (up != null) PressInteraction.Release(press) else PressInteraction.Cancel(press))
                     }
                 }
